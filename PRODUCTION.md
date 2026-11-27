@@ -1,0 +1,99 @@
+# Build and release PicFlow
+
+This guide covers local verification, GitHub releases, and application data.
+
+## Verify a local checkout
+
+Use the Go toolchain declared in [go.mod](go.mod). Run these commands from the
+repository root. `actionlint` is used for GitHub Actions workflow changes.
+
+```sh
+CGO_ENABLED=0 go test -count=1 ./...
+CGO_ENABLED=0 go vet ./...
+actionlint .github/workflows/ci.yml .github/workflows/release.yml
+```
+
+### Build on Apple Silicon
+
+Build the CLI from the MyGo version in `go.mod`, then create and open the app
+bundle for local testing.
+
+```sh
+go mod download github.com/egoist/mygo
+mygo_dir=$(go list -m -f '{{.Dir}}' github.com/egoist/mygo)
+mygo_cli="$PWD/build/bin/mygo"
+mkdir -p build/bin
+(cd "$mygo_dir" &&
+  CGO_ENABLED=0 go build -trimpath -buildvcs=false -o "$mygo_cli" ./cmd/mygo)
+CGO_ENABLED=0 "$mygo_cli" build -platform darwin/arm64 \
+  -o build/macos-arm64 -skip-dmg -skip-notarize
+open build/macos-arm64/darwin-arm64/PicFlow.app
+```
+
+Use a test host and synthetic images for upload checks. Verify the relevant
+entry point, queue status, copied link, and history after restart. For tray
+changes, verify the panel, upload indicator, and quit action on macOS.
+
+## Publish a GitHub release
+
+[CI](.github/workflows/ci.yml) runs on pull requests, pushes to `main`, and
+manual dispatch. It runs Go checks and tests on macOS, then builds for macOS
+arm64 and amd64, Windows x64, and Linux x64.
+
+1. Update `version` in [mygo.json](mygo.json) and push the versioned commit.
+2. Tag that commit with `v` followed by the version in the configuration. For
+   example, run the following commands for `0.1.0`.
+
+   ```sh
+   git tag v0.1.0
+   git push origin v0.1.0
+   ```
+
+3. Review the draft created by [Release](.github/workflows/release.yml). The
+   workflow runs CI, checks the tag against `mygo.json`, attaches the packages
+   and `SHA256SUMS`, and generates release notes.
+4. Check the assets and notes, record platform smoke-test results, and publish
+   the draft. Tags with a prerelease suffix are marked as prereleases.
+
+| Platform | Assets |
+| --- | --- |
+| macOS Apple Silicon and Intel | Universal `.dmg` |
+| Windows x64 | NSIS `.exe` installer |
+| Linux x64 | `.deb`, `.rpm`, and `.tar.gz` |
+
+On macOS, verify the downloaded assets from the directory containing
+`SHA256SUMS`.
+
+```sh
+shasum -a 256 -c SHA256SUMS
+```
+
+On Linux, use `sha256sum -c SHA256SUMS`.
+
+Rerunning the workflow replaces attachments on a draft. Ship fixes to a
+published release under a new version. The current workflow uses ad hoc macOS
+signing and skips notarization. It produces an unsigned Windows installer.
+Use the [MyGo signing guide][signing] to set up signing for public distribution.
+
+## Locate and back up application data
+
+| Platform | User data directory |
+| --- | --- |
+| macOS | `~/Library/Application Support/PicFlow` |
+| Windows | `%APPDATA%\PicFlow` |
+| Linux | `$XDG_CONFIG_HOME/PicFlow`, or `~/.config/PicFlow` by default |
+
+- `library.json` stores preferences, host configuration, upload history, and
+  queue records. `media/` stores local originals and thumbnails. `queue/`
+  stores staged inputs and upload receipts. Keep original file paths
+  accessible until file-based uploads and retries finish.
+- MyGo stores host credentials in Keychain on macOS, Credential Manager on
+  Windows, and Secret Service on Linux.
+- In **Settings > Backup and sync**, export a password-encrypted `.pfb` file to
+  migrate preferences, credentials, and history. Back up local media and
+  pending queue data separately. Manage backups of uploaded objects at the
+  image host.
+- The local upload API is opt-in and binds to `127.0.0.1:36677`. Check an
+  enabled instance with `curl -fsS http://127.0.0.1:36677/heartbeat`.
+
+[signing]: https://github.com/egoist/mygo/blob/v0.10.0/docs/distribution.md

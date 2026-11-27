@@ -1,0 +1,82 @@
+{
+  "name": "PicFlow",
+  "identifier": "app.picflow.desktop",
+  "version": "0.1.0",
+  "fileAssociations": [
+    {
+      "ext": [
+        "png"
+      ],
+      "name": "PNG",
+      "mimeType": "image/png",
+      "role": "Viewer"
+    },
+    {
+      "ext": [
+        "jpg",
+        "jpeg"
+      ],
+      "name": "JPEG",
+      "mimeType": "image/jpeg",
+      "role": "Viewer"
+    },
+    {
+      "ext": [
+        "webp"
+      ],
+      "name": "WebP",
+      "mimeType": "image/webp",
+      "role": "Viewer"
+    },
+    {
+      "ext": [
+        "gif"
+      ],
+      "name": "GIF",
+      "mimeType": "image/gif",
+      "role": "Viewer"
+    },
+    {
+      "ext": [
+        "avif"
+      ],
+      "name": "AVIF",
+      "mimeType": "image/avif",
+      "role": "Viewer"
+    },
+    {
+      "ext": [
+        "heic",
+        "heif"
+      ],
+      "name": "HEIF",
+      "mimeType": "image/heif",
+      "role": "Viewer"
+    },
+    {
+      "ext": [
+        "bmp"
+      ],
+      "name": "BMP",
+      "mimeType": "image/bmp",
+      "role": "Viewer"
+    },
+    {
+      "ext": [
+        "svg"
+      ],
+      "name": "SVG",
+      "mimeType": "image/svg+xml",
+      "role": "Viewer"
+    },
+    {
+      "ext": [
+        "tif",
+        "tiff"
+      ],
+      "name": "TIFF",
+      "mimeType": "image/tiff",
+      "role": "Viewer"
+    }
+  ]
+}

@@ -1,0 +1,53 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CGO_ENABLED: '0'
+
+jobs:
+  check:
+    name: Test and check desktop builds
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
+      - name: Check release tag
+        if: github.ref_type == 'tag'
+        run: |
+          version=$(jq -er '.version | strings' mygo.json)
+          if [[ "$GITHUB_REF_NAME" != "v$version" ]]; then
+            printf 'Tag %s must match v%s from mygo.json\n' "$GITHUB_REF_NAME" "$version" >&2
+            exit 1
+          fi
+      - name: Verify Go modules
+        run: |
+          go mod download
+          go mod verify
+      - name: Vet
+        run: go vet ./...
+      - name: Test
+        run: go test -count=1 ./...
+      - name: Build desktop targets
+        run: |
+          for target in darwin/arm64 darwin/amd64 windows/amd64 linux/amd64; do
+            GOOS="${target%/*}" GOARCH="${target#*/}" go build -trimpath -o "$RUNNER_TEMP/picflow-${target//\//-}" .
+          done
