@@ -22,7 +22,7 @@ jobs:
     name: Package ${{ matrix.name }}
     needs: check
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 25
+    timeout-minutes: ${{ matrix.timeout }}
     strategy:
       fail-fast: false
       matrix:
@@ -31,14 +31,17 @@ jobs:
             runner: macos-15
             target: darwin/universal
             artifact: macos
+            timeout: 60
           - name: Windows x64
             runner: ubuntu-24.04
             target: windows/amd64
             artifact: windows
+            timeout: 25
           - name: Linux x64
             runner: ubuntu-24.04
             target: linux/amd64
             artifact: linux
+            timeout: 25
     steps:
       - uses: actions/checkout@v7
         with:
@@ -53,13 +56,83 @@ jobs:
           sudo apt-get -o Acquire::Retries=3 update
           sudo apt-get -o Acquire::Retries=3 install -y --no-install-recommends nsis
       - name: Build with the pinned MyGo CLI
-        env:
-          TARGET: ${{ matrix.target }}
         run: |
           go mod download github.com/egoist/mygo
           mygo_dir=$(go list -m -f '{{.Dir}}' github.com/egoist/mygo)
           (cd "$mygo_dir" && go build -trimpath -buildvcs=false -o "$RUNNER_TEMP/mygo" ./cmd/mygo)
-          "$RUNNER_TEMP/mygo" build -platform "$TARGET" -o build/release -skip-notarize
+      - name: Sign and notarize macOS packages
+        if: matrix.artifact == 'macos'
+        shell: bash
+        env:
+          TARGET: ${{ matrix.target }}
+          MACOS_CERTIFICATE: ${{ secrets.MACOS_CERTIFICATE }}
+          MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+        run: |
+          missing=()
+          for name in MACOS_CERTIFICATE MACOS_CERTIFICATE_PASSWORD APPLE_ID APPLE_TEAM_ID APPLE_APP_PASSWORD; do
+            if [[ -z "${!name:-}" ]]; then
+              missing+=("$name")
+            fi
+          done
+          if (( ${#missing[@]} )); then
+            printf '::error::Missing Apple release secrets: %s\n' "${missing[*]}"
+            exit 1
+          fi
+
+          umask 077
+          signing_dir=$(mktemp -d "$RUNNER_TEMP/picflow-signing.XXXXXX")
+          keychain="$signing_dir/signing.keychain-db"
+          cleanup() {
+            security delete-keychain "$keychain" >/dev/null 2>&1 || true
+            rm -rf -- "$signing_dir"
+          }
+          trap cleanup EXIT
+
+          password=$(openssl rand -hex 24)
+          printf '%s' "$MACOS_CERTIFICATE" | base64 -D > "$signing_dir/certificate.p12"
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings -lut 3600 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          security import "$signing_dir/certificate.p12" -k "$keychain" \
+            -P "$MACOS_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          rm "$signing_dir/certificate.p12"
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$password" "$keychain"
+          security list-keychains -d user -s "$keychain"
+
+          identity=$(security find-identity -v -p codesigning "$keychain" |
+            awk -v team="($APPLE_TEAM_ID)" '/"Developer ID Application:/ && index($0, team "\"") {print $2}')
+          if [[ ! "$identity" =~ ^[[:xdigit:]]{40}$ ]]; then
+            echo '::error::Expected one valid Developer ID Application identity matching APPLE_TEAM_ID.'
+            exit 1
+          fi
+
+          xcrun notarytool store-credentials picflow-notary --keychain "$keychain" \
+            --apple-id "$APPLE_ID" --team-id "$APPLE_TEAM_ID" --password "$APPLE_APP_PASSWORD"
+          unset MACOS_CERTIFICATE MACOS_CERTIFICATE_PASSWORD APPLE_ID APPLE_TEAM_ID APPLE_APP_PASSWORD
+
+          # Keep the temporary keychain path in the release runner's config.
+          jq --arg keychain "$keychain" \
+            '.macos.notarize = {keychainProfile: "picflow-notary", keychain: $keychain}' \
+            mygo.json > "$signing_dir/mygo.json"
+          mv "$signing_dir/mygo.json" mygo.json
+          "$RUNNER_TEMP/mygo" build -platform "$TARGET" -sign "$identity" -o build/release
+
+          app="build/release/darwin-universal/PicFlow.app"
+          codesign --verify --deep --strict "$app"
+          xcrun stapler validate "$app"
+          for dmg in build/release/darwin-universal/*.dmg; do
+            codesign --verify --strict "$dmg"
+            xcrun stapler validate "$dmg"
+          done
+      - name: Package Windows and Linux
+        if: matrix.artifact != 'macos'
+        env:
+          TARGET: ${{ matrix.target }}
+        run: |
+          "$RUNNER_TEMP/mygo" build -platform "$TARGET" -o build/release
       - name: Collect installers and packages
         env:
           TARGET: ${{ matrix.target }}

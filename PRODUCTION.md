@@ -40,6 +40,8 @@ changes, verify the panel, upload indicator, and quit action on macOS.
 manual dispatch. It runs Go checks and tests on macOS, then builds for macOS
 arm64 and amd64, Windows x64, and Linux x64.
 
+Set up [macOS signing](#configure-macos-signing) before pushing a release tag.
+
 1. Update `version` in [mygo.json](mygo.json) and push the versioned commit.
 2. Tag that commit with `v` followed by the version in the configuration. For
    example, run the following commands for `0.1.0`.
@@ -71,9 +73,31 @@ shasum -a 256 -c SHA256SUMS
 On Linux, use `sha256sum -c SHA256SUMS`.
 
 Rerunning the workflow replaces attachments on a draft. Ship fixes to a
-published release under a new version. The current workflow uses ad hoc macOS
-signing and skips notarization. It produces an unsigned Windows installer.
-Use the [MyGo signing guide][signing] to set up signing for public distribution.
+published release under a new version. The Windows installer is unsigned.
+
+### Configure macOS signing
+
+Export a valid Developer ID Application certificate and its private key as
+a password-protected `.p12` file from Keychain Access. Use an Apple Account
+with access to the certificate's developer team. Create an app-specific
+password for that account at [account.apple.com][apple-account].
+
+From the repository root, add the certificate and credentials to GitHub
+Actions Secrets. The last four commands prompt for their values.
+
+```sh
+base64 -i /path/to/developer-id.p12 | gh secret set MACOS_CERTIFICATE
+gh secret set MACOS_CERTIFICATE_PASSWORD
+gh secret set APPLE_ID
+gh secret set APPLE_TEAM_ID
+gh secret set APPLE_APP_PASSWORD
+```
+
+The macOS job imports the identity into a temporary runner keychain and
+verifies that it belongs to `APPLE_TEAM_ID`. MyGo signs, notarizes, and
+staples both the app bundle and the disk image. The job verifies both
+signatures and tickets before uploading the disk image. See the
+[MyGo GitHub Actions guide][signing].
 
 ## Locate and back up application data
 
@@ -96,4 +120,5 @@ Use the [MyGo signing guide][signing] to set up signing for public distribution.
 - The local upload API is opt-in and binds to `127.0.0.1:36677`. Check an
   enabled instance with `curl -fsS http://127.0.0.1:36677/heartbeat`.
 
-[signing]: https://github.com/egoist/mygo/blob/v0.10.0/docs/distribution.md
+[apple-account]: https://account.apple.com/
+[signing]: https://github.com/egoist/mygo/blob/v0.10.0/docs/github-actions.md#signing-and-notarizing-macos-apps
