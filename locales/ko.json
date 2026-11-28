@@ -307,5 +307,8 @@
   "watermarkOptions": "워터마크 스타일",
   "watermarkPosition": "위치",
   "watermarkSize": "글자 크기",
-  "workflowSettings": "업로드 워크플로"
+  "workflowSettings": "업로드 워크플로",
+  "softwareUpdate": "소프트웨어 업데이트",
+  "currentVersion": "현재 버전 {value}",
+  "checkForUpdates": "업데이트 확인"
 }

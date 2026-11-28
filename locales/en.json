@@ -307,5 +307,8 @@
   "watermarkOptions": "Watermark style",
   "watermarkPosition": "Position",
   "watermarkSize": "Text size",
-  "workflowSettings": "Upload workflow"
+  "workflowSettings": "Upload workflow",
+  "softwareUpdate": "Software update",
+  "currentVersion": "Version {value}",
+  "checkForUpdates": "Check for updates"
 }

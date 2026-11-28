@@ -307,5 +307,8 @@
   "watermarkOptions": "Estilo da marca-d’água",
   "watermarkPosition": "Posição",
   "watermarkSize": "Tamanho do texto",
-  "workflowSettings": "Fluxo de envio"
+  "workflowSettings": "Fluxo de envio",
+  "softwareUpdate": "Atualização de software",
+  "currentVersion": "Versão atual {value}",
+  "checkForUpdates": "Verificar atualizações"
 }

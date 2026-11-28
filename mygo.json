@@ -1,7 +1,7 @@
 {
   "name": "PicFlow",
   "identifier": "app.picflow.desktop",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "fileAssociations": [
     {
       "ext": [
@@ -78,5 +78,10 @@
       "mimeType": "image/tiff",
       "role": "Viewer"
     }
-  ]
+  ],
+  "updates": {
+    "publicKey": "XRDoNSgsLRO0bufjgjMFYJdL+LW81SSUwR25VqlIwZU=",
+    "github": "murongg/PicFlow",
+    "deltas": 0
+  }
 }

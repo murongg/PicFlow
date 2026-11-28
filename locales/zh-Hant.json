@@ -307,5 +307,8 @@
   "watermarkOptions": "浮水印樣式",
   "watermarkPosition": "位置",
   "watermarkSize": "字級",
-  "workflowSettings": "上傳流程"
+  "workflowSettings": "上傳流程",
+  "softwareUpdate": "軟體更新",
+  "currentVersion": "目前版本 {value}",
+  "checkForUpdates": "檢查更新"
 }

@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/plugins/updater"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -81,6 +82,16 @@ func (a *app) settings(c *ui.Context, p palette) {
 			}
 			settingSelect(c.Key("language-picker"), p, &a.localeChoice, language, 184, options).
 				OnChange(func() { mygo.App.SetLocale(a.localeChoice) })
+		})
+	})
+	settingsGroup(c.Key("updates"), p, "", "", func() {
+		detail := ""
+		if version := mygo.App.Version(); version != "" {
+			detail = a.t("currentVersion", version)
+		}
+		settingRow(c, p, a.t("softwareUpdate"), detail, true, func() {
+			button(c.Key("check-for-updates"), p, a.t("checkForUpdates"), "", false).
+				OnClick(updater.CheckForUpdates)
 		})
 	})
 	settingsGroup(c.Key("shortcuts"), p, a.t("shortcuts"), a.t("shortcutsHint"), func() {

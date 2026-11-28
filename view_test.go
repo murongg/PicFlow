@@ -5,8 +5,32 @@ import (
 	"testing"
 	"time"
 
+	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 )
+
+func TestSettingsShowSoftwareUpdate(t *testing.T) {
+	version := mygo.App.Version()
+	mygo.App.SetVersion("9.8.7")
+	t.Cleanup(func() { mygo.App.SetVersion(version) })
+
+	for _, language := range languages {
+		t.Run(language.tag, func(t *testing.T) {
+			a := &app{state: newState()}
+			a.page, a.locale = "settings", language.tag
+			const width, height = 680, 510
+			view := ui.NewTester(a.view, width, height)
+			action := a.t("checkForUpdates")
+			bounds, found := view.Find(action)
+			if !found || bounds.X < sidebarWidth(true) || bounds.X+bounds.W > width || bounds.Y+bounds.H > height {
+				t.Errorf("update action %q is missing or outside the settings pane: %v", action, bounds)
+			}
+			if !view.HasText(a.t("currentVersion", "9.8.7")) {
+				t.Error("settings do not show the current application version")
+			}
+		})
+	}
+}
 
 func TestMacSidebarFitsBelowTrafficLights(t *testing.T) {
 	if runtime.GOOS != "darwin" {

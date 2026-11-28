@@ -307,5 +307,8 @@
   "watermarkOptions": "Style du filigrane",
   "watermarkPosition": "Position",
   "watermarkSize": "Taille du texte",
-  "workflowSettings": "Flux d’envoi"
+  "workflowSettings": "Flux d’envoi",
+  "softwareUpdate": "Mise à jour du logiciel",
+  "currentVersion": "Version actuelle {value}",
+  "checkForUpdates": "Rechercher des mises à jour"
 }

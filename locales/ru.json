@@ -307,5 +307,8 @@
   "watermarkOptions": "Стиль водяного знака",
   "watermarkPosition": "Положение",
   "watermarkSize": "Размер текста",
-  "workflowSettings": "Настройки загрузки"
+  "workflowSettings": "Настройки загрузки",
+  "softwareUpdate": "Обновление программы",
+  "currentVersion": "Текущая версия {value}",
+  "checkForUpdates": "Проверить обновления"
 }

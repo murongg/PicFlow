@@ -40,7 +40,8 @@ changes, verify the panel, upload indicator, and quit action on macOS.
 manual dispatch. It runs Go checks and tests on macOS, then builds for macOS
 arm64 and amd64, Windows x64, and Linux x64.
 
-Set up [macOS signing](#configure-macos-signing) before pushing a release tag.
+Configure [macOS signing](#configure-macos-signing) and
+[update signing](#configure-online-updates) before pushing a release tag.
 
 1. Update `version` in [mygo.json](mygo.json) and push the versioned commit.
 2. Tag that commit with `v` followed by the version in the configuration. For
@@ -62,6 +63,9 @@ Set up [macOS signing](#configure-macos-signing) before pushing a release tag.
 | macOS Apple Silicon and Intel | Universal `.dmg` |
 | Windows x64 | NSIS `.exe` installer |
 | Linux x64 | `.deb`, `.rpm`, and `.tar.gz` |
+
+Each platform also contributes a signed update archive and an
+`update-<platform>.json` manifest.
 
 On macOS, verify the downloaded assets from the directory containing
 `SHA256SUMS`.
@@ -98,6 +102,25 @@ verifies that it belongs to `APPLE_TEAM_ID`. MyGo signs, notarizes, and
 staples both the app bundle and the disk image. The job verifies both
 signatures and tickets before uploading the disk image. See the
 [MyGo GitHub Actions guide][signing].
+
+### Configure online updates
+
+The **Software update** row in **Settings** shows the installed version
+and opens **Check for updates**. Eligible installations also check
+automatically. The updater verifies the signed download before staging
+it and prompts the user to restart. Use the system package manager for
+installations it manages.
+
+Public releases from the GitHub repository in [mygo.json](mygo.json) are
+the stable update feed. Keep the signing key paired with
+`updates.publicKey` in a password manager and set it as the
+`MYGO_UPDATER_PRIVATE_KEY` Actions secret. A local development build
+can still run without this secret.
+
+Publish the completed draft as the latest stable release once its manifests
+and archives are present. Install a build with online updates enabled before
+testing an update to a newer release. Builds from the original v0.1.0 tag
+need one manual installation to start using the updater.
 
 ## Locate and back up application data
 

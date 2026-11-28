@@ -307,5 +307,8 @@
   "watermarkOptions": "透かしのスタイル",
   "watermarkPosition": "位置",
   "watermarkSize": "文字サイズ",
-  "workflowSettings": "アップロード設定"
+  "workflowSettings": "アップロード設定",
+  "softwareUpdate": "ソフトウェアアップデート",
+  "currentVersion": "現在のバージョン {value}",
+  "checkForUpdates": "アップデートを確認"
 }

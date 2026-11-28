@@ -70,15 +70,16 @@ jobs:
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
           APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+          MYGO_UPDATER_PRIVATE_KEY: ${{ secrets.MYGO_UPDATER_PRIVATE_KEY }}
         run: |
           missing=()
-          for name in MACOS_CERTIFICATE MACOS_CERTIFICATE_PASSWORD APPLE_ID APPLE_TEAM_ID APPLE_APP_PASSWORD; do
+          for name in MACOS_CERTIFICATE MACOS_CERTIFICATE_PASSWORD APPLE_ID APPLE_TEAM_ID APPLE_APP_PASSWORD MYGO_UPDATER_PRIVATE_KEY; do
             if [[ -z "${!name:-}" ]]; then
               missing+=("$name")
             fi
           done
           if (( ${#missing[@]} )); then
-            printf '::error::Missing Apple release secrets: %s\n' "${missing[*]}"
+            printf '::error::Missing macOS release secrets: %s\n' "${missing[*]}"
             exit 1
           fi
 
@@ -131,13 +132,19 @@ jobs:
         if: matrix.artifact != 'macos'
         env:
           TARGET: ${{ matrix.target }}
+          MYGO_UPDATER_PRIVATE_KEY: ${{ secrets.MYGO_UPDATER_PRIVATE_KEY }}
         run: |
+          : "${MYGO_UPDATER_PRIVATE_KEY:?Set the MYGO_UPDATER_PRIVATE_KEY Actions secret}"
           "$RUNNER_TEMP/mygo" build -platform "$TARGET" -o build/release
       - name: Collect installers and packages
         env:
           TARGET: ${{ matrix.target }}
         run: |
           mkdir -p build/release-assets
+          platform="${TARGET//\//-}"
+          version=$(jq -er '.version' mygo.json)
+          cp "build/release/$platform/picflow-$version-$platform.tar.gz" \
+            "build/release/$platform/update-$platform.json" build/release-assets/
           case "$TARGET" in
             darwin/universal)
               cp build/release/darwin-universal/*.dmg build/release-assets/
@@ -146,8 +153,7 @@ jobs:
               cp build/release/windows-amd64/*-setup-*.exe build/release-assets/
               ;;
             linux/amd64)
-              cp build/release/linux-amd64/*.deb build/release/linux-amd64/*.rpm \
-                build/release/linux-amd64/*.tar.gz build/release-assets/
+              cp build/release/linux-amd64/*.deb build/release/linux-amd64/*.rpm build/release-assets/
               ;;
           esac
       - uses: actions/upload-artifact@v7
@@ -176,7 +182,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          assets=(./*.dmg ./*-setup-*.exe ./*.deb ./*.rpm ./*.tar.gz)
+          assets=(./*.dmg ./*-setup-*.exe ./*.deb ./*.rpm ./*.tar.gz ./update-*.json)
           sha256sum "${assets[@]}" > SHA256SUMS
           assets+=(./SHA256SUMS)
 
