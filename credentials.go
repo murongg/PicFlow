@@ -196,6 +196,7 @@ func (a *app) saveHost() {
 				return
 			}
 			a.state = next
+			a.pruneUsage()
 			a.closeEdit()
 			if previous != "" {
 				a.retiredSecrets = append(a.retiredSecrets, previous)

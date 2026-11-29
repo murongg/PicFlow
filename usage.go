@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"strconv"
 	"time"
 
 	"github.com/egoist/mygo"
@@ -16,10 +17,12 @@ type usageView struct {
 	host       provider
 	expires    time.Time
 	loading    bool
+	cancelScan context.CancelFunc
 	problem    string
 	r2         r2Usage
 	qiniuBytes *int64
 	qiniuMonth *qiniuMonth
+	other      hostUsage
 }
 
 const usageTTL = 5 * time.Minute
@@ -31,10 +34,13 @@ func (a *app) usageFor(host provider, now time.Time, force bool) *usageView {
 		if sameMonth && (saved.loading || !force && now.Before(saved.expires)) {
 			return saved
 		}
-		next.problem, next.r2, next.qiniuBytes = saved.problem, saved.r2, saved.qiniuBytes
+		next.problem, next.r2, next.qiniuBytes, next.other = saved.problem, saved.r2, saved.qiniuBytes, saved.other
 		if sameMonth {
 			next.qiniuMonth = saved.qiniuMonth
 		}
+	}
+	if previous := a.usage[host.id]; previous != nil && previous.cancelScan != nil {
+		previous.cancelScan()
 	}
 	if a.usage == nil {
 		a.usage = make(map[string]*usageView)
@@ -47,62 +53,102 @@ func (a *app) usageFor(host provider, now time.Time, force bool) *usageView {
 func (a *app) loadUsage(view *usageView, now time.Time) {
 	host := view.host
 	var account, region, endpoint string
-	if host.backend == "r2" {
+	switch host.backend {
+	case "r2":
 		account = r2AccountID(host.endpoint)
 		if account == "" {
 			view.problem = "r2UsageEndpoint"
 			return
 		}
-	} else {
+	case "qn":
 		region, endpoint = qiniuUsageAPI(host)
 		if region == "" {
 			view.problem = "qiniuUsageRegion"
 			return
 		}
 	}
-	if host.credentialKey == "" {
+	if host.credentialKey == "" && host.backend != "local" && host.backend != "dav" {
 		view.problem = "usageSetup"
 		return
 	}
 
+	ctx, cancelScan := usageScanContext(host.backend)
+	view.cancelScan = cancelScan
+	if cancelScan != nil {
+		view.problem = "working"
+	}
 	view.loading = true
 	go func() {
 		cred, err := loadCredentials(host.credentialKey)
-		var r2 r2Usage
-		var qiniuBytes *int64
-		var month *qiniuMonth
-		problem := "usageUnavailable"
+		cancel := cancelScan
+		if cancel == nil {
+			// A keychain prompt must not consume the time budget for a metadata request.
+			ctx, cancel = context.WithTimeout(ctx, 12*time.Second)
+		}
+		defer cancel()
+		result := usageView{host: host, problem: "usageUnavailable"}
 		switch {
 		case err != nil:
 		case host.backend == "r2" && cred.r2Token == "":
-			problem = "usageSetup"
+			result.problem = "usageSetup"
 		default:
-			ctx, cancel := context.WithTimeout(context.Background(), 12*time.Second)
-			if host.backend == "r2" {
-				r2, err = fetchR2Usage(ctx, providerClient, cloudflareAPI, account, cred.r2Token)
-			} else {
-				qiniuBytes, month, err = loadQiniuStorage(ctx, host, cred, endpoint, region, now)
+			switch host.backend {
+			case "r2":
+				result.r2, err = fetchR2Usage(ctx, providerClient, cloudflareAPI, account, cred.r2Token)
+			case "qn":
+				result.qiniuBytes, result.qiniuMonth, err = loadQiniuStorage(ctx, host, cred, endpoint, region, now)
+			default:
+				result.other, err = fetchHostUsage(ctx, providerClient, host, cred)
 			}
-			cancel()
 			if err == nil {
-				problem = ""
-			} else if host.backend == "qn" && (errors.Is(err, remoteStatus(http.StatusUnauthorized)) ||
-				errors.Is(err, remoteStatus(http.StatusForbidden))) {
-				problem = "uploadDenied"
+				result.problem = ""
+			} else if errors.Is(err, remoteStatus(http.StatusUnauthorized)) || errors.Is(err, remoteStatus(http.StatusForbidden)) {
+				result.problem = "uploadDenied"
 			}
 		}
 		mygo.RunOnMain(func() {
-			// Switching hosts leaves requests running so their results can populate the cache.
-			if a.usage[host.id] != view || a.quitting {
-				return
+			if errors.Is(ctx.Err(), context.Canceled) {
+				result.problem = "usageCanceled"
 			}
-			view.r2, view.qiniuBytes, view.qiniuMonth = r2, qiniuBytes, month
-			view.loading, view.problem, view.expires = false, problem, time.Now().Add(usageTTL)
-			if a.host == host.id {
-				a.redraw()
-			}
+			a.finishUsage(view, result)
 		})
 	}()
+}
+
+func usageScanContext(backend string) (context.Context, context.CancelFunc) {
+	switch backend {
+	case "s3", "oss", "cos", "minio", "alist", "sftp", "local":
+		// Scans use per-request timeouts. A healthy later page may start minutes after the first.
+		return context.WithCancel(context.Background())
+	default:
+		return context.Background(), nil
+	}
+}
+
+func (a *app) finishUsage(view *usageView, result usageView) {
+	// A host switch may populate the cache, but a removed or reconfigured host must not.
+	if a.usage[result.host.id] != view || a.quitting {
+		return
+	}
+	if result.problem != "" {
+		result.other = view.other
+	}
+	result.expires = time.Now().Add(usageTTL)
+	*view = result
+	if a.host == result.host.id {
+		a.redraw()
+	}
+}
+
+func (a *app) pruneUsage() {
+	for id, view := range a.usage {
+		if a.quitting || view.host != a.provider(id) {
+			if view.cancelScan != nil {
+				view.cancelScan()
+			}
+			delete(a.usage, id)
+		}
+	}
 }
 
 func loadQiniuStorage(ctx context.Context, host provider, cred credentials, endpoint, region string, now time.Time) (*int64, *qiniuMonth, error) {
@@ -127,21 +173,31 @@ func loadQiniuStorage(ctx context.Context, host provider, cred credentials, endp
 
 func (a *app) usageFooter(c *ui.Context, p palette) {
 	host := a.provider(a.host)
-	if host.status == "disabled" || (host.backend != "r2" && host.backend != "qn") {
+	if host.status == "disabled" || !supportsUsage(host.backend) {
 		return
 	}
 	view := a.usageFor(host, time.Now(), false)
 	configure := view.problem == "usageSetup" || view.problem == "r2UsageEndpoint" || view.problem == "qiniuUsageRegion"
-	title := "Cloudflare R2"
-	if host.backend == "qn" {
+	title := a.providerName(host)
+	switch host.backend {
+	case "imagekit":
+		title = a.t("imagekitUsagePeriod", title)
+	case "qn":
 		title = a.t("qiniu")
-	} else if view.problem == "" && view.r2.billing {
-		title = a.t("r2UsageTitle")
+	case "r2":
+		title = "Cloudflare R2"
+		if view.problem == "" && view.r2.billing {
+			title = a.t("r2UsageTitle")
+		}
 	}
 	ui.Column(c).FillWidth().MaxWidth(290).Shrink(0).Gap(5).Padding(5, 9, 3).Children(func() {
 		ui.Row(c).FillWidth().Gap(4).AlignItems(ui.Center).Children(func() {
 			label(c, title, 11.5, p.muted).Grow(1).MinWidth(0).MaxLines(2)
-			if !configure {
+			if view.cancelScan != nil {
+				cancel := a.t("cancel")
+				iconButton(c.Key("cancel-scan"), cancel, "i-x", ui.Transparent, p.muted).
+					Size(21, 21).Tooltip(cancel).OnClick(view.cancelScan)
+			} else if !configure {
 				refresh := a.t("refreshUsage")
 				iconButton(c.Key("refresh"), refresh, "i-refresh", ui.Transparent, p.muted).
 					Size(21, 21).Tooltip(refresh).Disabled(view.loading).
@@ -162,15 +218,60 @@ func (a *app) usageFooter(c *ui.Context, p palette) {
 					}
 				})
 			}
-			return
+			if view.other.label == "" || configure {
+				return
+			}
 		}
 
-		if host.backend == "qn" {
+		switch host.backend {
+		case "qn":
 			a.qiniuUsageDetails(c, p, view.qiniuMonth)
-			return
+		case "r2":
+			a.r2UsageDetails(c, p, view.r2)
+		default:
+			a.hostUsageDetails(c, p, view.other, view.problem != "")
 		}
-		a.r2UsageDetails(c, p, view.r2)
 	})
+}
+
+func (a *app) hostUsageDetails(c *ui.Context, p palette, usage hostUsage, stale bool) {
+	caption := func(key, value string) string {
+		text := a.t(key) + " · " + value
+		if stale {
+			return a.t("usageLastResult", text)
+		}
+		return text
+	}
+	row := func(text string) { label(c, text, 11.5, p.muted).FillWidth().MaxLines(2) }
+	format := formatCloudSize
+	if usage.label == "usageCredits" {
+		format = func(value int64) string { return a.usageNumber(float64(value)) }
+	}
+	text := caption(usage.label, formatUsageAmount(usage.used, usage.limit, format))
+	if usage.limit > 0 {
+		usageProgress(c, p, float64(usage.used)/float64(usage.limit), text)
+	}
+	row(text)
+	if usage.objects != nil {
+		row(caption("usageObjectCount", strconv.FormatInt(*usage.objects, 10)))
+	}
+	if bw := usage.bandwidth; bw.Used != nil && *bw.Used >= 0 {
+		row(caption("usageBandwidth", formatUsageAmount(*bw.Used, bw.Limit, formatCloudSize)))
+	}
+	if credits := usage.credits; credits.Used != nil && *credits.Used >= 0 {
+		formatCredits := func(n float64) string {
+			return i18n.FormatNumber(a.language(), n, i18n.NumberOptions{MaxFractionDigits: 6})
+		}
+		row(caption("usagePlanCredits", formatUsageAmount(*credits.Used, credits.Limit, formatCredits)))
+	}
+}
+
+func formatUsageAmount[T int64 | float64](used, limit T, format func(T) string) string {
+	value := format(used)
+	if limit > 0 {
+		value += " / " + format(limit)
+	}
+	return value
 }
 
 func (a *app) qiniuUsageDetails(c *ui.Context, p palette, month *qiniuMonth) {

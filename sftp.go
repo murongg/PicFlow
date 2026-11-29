@@ -51,11 +51,7 @@ func withSFTP(ctx context.Context, p provider, cred credentials, action func(*sf
 		return err
 	}
 	defer conn.Close()
-	deadline := time.Now().Add(time.Minute)
-	if limit, ok := ctx.Deadline(); ok && limit.Before(deadline) {
-		deadline = limit
-	}
-	_ = conn.SetDeadline(deadline)
+	conn = sftpConnection(ctx, conn)
 	stop := context.AfterFunc(ctx, func() { _ = conn.Close() })
 	defer stop()
 	cfg := &ssh.ClientConfig{
@@ -79,6 +75,36 @@ func withSFTP(ctx context.Context, p provider, cred credentials, action func(*sf
 	}
 	defer files.Close()
 	return action(files, path.Clean(u.Path))
+}
+
+// A scan has no overall deadline. Bound each SSH read and write so a stalled server still releases the session.
+type sftpScanConn struct{ net.Conn }
+
+func (c sftpScanConn) Read(p []byte) (int, error) {
+	if err := c.SetReadDeadline(time.Now().Add(time.Minute)); err != nil {
+		return 0, err
+	}
+	return c.Conn.Read(p)
+}
+
+func (c sftpScanConn) Write(p []byte) (int, error) {
+	if err := c.SetWriteDeadline(time.Now().Add(time.Minute)); err != nil {
+		return 0, err
+	}
+	return c.Conn.Write(p)
+}
+
+func sftpConnection(ctx context.Context, conn net.Conn) net.Conn {
+	limit, ok := ctx.Deadline()
+	if !ok {
+		return sftpScanConn{conn}
+	}
+	deadline := time.Now().Add(time.Minute)
+	if limit.Before(deadline) {
+		deadline = limit
+	}
+	_ = conn.SetDeadline(deadline)
+	return conn
 }
 
 func testSFTP(ctx context.Context, p provider, cred credentials) error {

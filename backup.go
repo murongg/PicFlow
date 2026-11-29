@@ -402,6 +402,7 @@ func (a *app) mergeBackup(bundle profileBundle, hosts []provider, replace bool) 
 		return err
 	}
 	a.state = next
+	a.pruneUsage()
 	a.retiredSecrets = append(a.retiredSecrets, retired...)
 	a.clearRetiredSecrets()
 	a.tickets = nil

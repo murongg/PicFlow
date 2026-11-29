@@ -11,6 +11,8 @@ import (
 	"os"
 	"strings"
 	"testing"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func TestUploadS3SignsRealBytesAndBuildsThePublicLink(t *testing.T) {
@@ -195,5 +197,135 @@ func TestConfiguredHTTPUploader(t *testing.T) {
 	url, err := uploadImage(context.Background(), server.Client(), p, cred, preparedImage{key: "sample.txt", data: []byte("sample"), mime: "text/plain"})
 	if err != nil || url != "https://images.example.test/sample.txt" {
 		t.Fatalf("upload = %q, %v", url, err)
+	}
+}
+
+func TestOBSAndCloudinaryHostConfiguration(t *testing.T) {
+	for _, tc := range []struct {
+		backend, endpoint, bucket string
+		fields                    []string
+	}{
+		{"obs", "https://obs.example.test", "demo-bucket", []string{"Bucket", "Access Key ID", "Secret Access Key", "Public base URL"}},
+		{"cloudinary", "", "mock-cloud", []string{"Cloud name", "API key", "API secret"}},
+	} {
+		t.Run(tc.backend, func(t *testing.T) {
+			a := &app{state: newState()}
+			a.locale = "en"
+			kind := providerKind(tc.backend)
+			if providerTypes[kind].id != tc.backend || !supportsUsage(tc.backend) {
+				t.Fatal("host missing from add-host or usage menu")
+			}
+			a.beginEdit(-1, kind)
+			tester := ui.NewTester(func(c *ui.Context) { a.hostFields(c, a.setPalette(c), &a.edit) }, 380, 600)
+			for _, field := range tc.fields {
+				if _, ok := tester.Find(field); !ok {
+					t.Errorf("missing field %q", field)
+				}
+			}
+			a.edit.bucket, a.edit.endpoint = tc.bucket, tc.endpoint
+			a.edit.access, a.edit.secret = "mock-access", "mock-secret"
+			host, cred, err := a.candidateHost()
+			if err != nil || host.backend != tc.backend || cred.access != a.edit.access || cred.secret != a.edit.secret {
+				t.Fatalf("candidate = %+v, %v", host, err)
+			}
+			if got := saveProvider(host).provider(); got != host {
+				t.Errorf("configuration lost after reload: %+v", got)
+			}
+			raw, err := json.Marshal(saveProvider(host))
+			if err != nil || strings.Contains(string(raw), cred.secret) || strings.Contains(string(raw), cred.access) {
+				t.Error("credentials leaked into host record")
+			}
+			for _, bad := range []string{"../other", "bad/name", ""} {
+				host.bucket = bad
+				if err := validateHost(host, cred); !errors.Is(err, errHostConfig) {
+					t.Errorf("accepted invalid bucket/cloud name %q", bad)
+				}
+			}
+			host.bucket = tc.bucket
+			if err := validateHost(host, credentials{access: "mock-access"}); !errors.Is(err, errHostConfig) {
+				t.Error("accepted missing secret")
+			}
+			host.endpoint = "http://api.example.test"
+			if err := validateHost(host, cred); !errors.Is(err, errHostConfig) {
+				t.Error("accepted cleartext endpoint")
+			}
+		})
+	}
+}
+
+func TestOBSAndCloudinaryRejectedUploadReturnsNoLink(t *testing.T) {
+	client := &http.Client{Transport: usageTransport(func(*http.Request) (*http.Response, error) {
+		return &http.Response{StatusCode: 403, Body: http.NoBody}, nil
+	})}
+	for _, host := range []provider{obsTestHost(), {backend: "cloudinary", bucket: "mock-cloud"}} {
+		link, err := uploadImage(t.Context(), client, host, credentials{access: "mock-key", secret: "mock-secret"}, preparedImage{key: "photo.png", mime: "image/png", data: []byte("mock")})
+		if link != "" || !errors.Is(err, remoteStatus(403)) {
+			t.Fatalf("%s rejected upload = %q, %v", host.backend, link, err)
+		}
+	}
+}
+
+func checkImageHostFormFile(t *testing.T, r *http.Request, field, name string) {
+	t.Helper()
+	if err := r.ParseMultipartForm(1 << 20); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { r.MultipartForm.RemoveAll() })
+	file, part, err := r.FormFile(field)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer file.Close()
+	data, err := io.ReadAll(file)
+	if err != nil || string(data) != "mock image" || part.Filename != name || part.Header.Get("Content-Type") != "image/png" {
+		t.Error("incorrect uploaded file")
+	}
+}
+
+func TestImgBBAndImageKitHostSetup(t *testing.T) {
+	for _, tc := range []struct {
+		backend, keyLabel string
+		hasUsage          bool
+	}{
+		{"imgbb", "API key", false}, {"imagekit", "Private API key", true},
+	} {
+		t.Run(tc.backend, func(t *testing.T) {
+			a := &app{state: newState()}
+			a.locale, a.page = "en", "hosts"
+			kind := providerKind(tc.backend)
+			if providerTypes[kind].id != tc.backend || supportsUsage(tc.backend) != tc.hasUsage {
+				t.Fatalf("missing host or incorrect usage capability")
+			}
+			a.beginEdit(-1, kind)
+			if _, _, err := a.candidateHost(); !errors.Is(err, errHostConfig) {
+				t.Error("missing key accepted")
+			}
+			tester := ui.NewTester(a.view, 1120, 688)
+			if _, ok := tester.Find(tc.keyLabel); !ok {
+				t.Errorf("missing %q field", tc.keyLabel)
+			}
+			if _, ok := tester.Find(a.t("testConnection")); ok != tc.hasUsage {
+				t.Error("incorrect connection test availability")
+			}
+			for i := 0; i < 48 && !tester.Focused(tc.keyLabel); i++ {
+				tester.Key(0, ui.KeyTab)
+			}
+			if !tester.Focused(tc.keyLabel) {
+				t.Errorf("%s field is not reachable by keyboard", tc.keyLabel)
+			}
+			if _, ok := tester.Find(a.t("publicBase")); ok {
+				t.Error("unexpected public domain field")
+			}
+			a.edit.secret = "mock-api-key"
+			host, cred, err := a.candidateHost()
+			if err != nil || host.backend != tc.backend || cred.secret != a.edit.secret || credentialWire(cred).credentials() != cred {
+				t.Fatalf("invalid host configuration: %v", err)
+			}
+			stored := saveProvider(host)
+			encoded, err := json.Marshal(stored)
+			if err != nil || strings.Contains(string(encoded), cred.secret) || stored.provider() != host {
+				t.Error("incorrect saved host or exposed credential")
+			}
+		})
 	}
 }

@@ -71,6 +71,19 @@ func multipartBody(fileField string, file preparedImage, fields map[string]strin
 	return &body, writer.FormDataContentType(), nil
 }
 
+func multipartUploadRequest(ctx context.Context, endpoint, field string, img preparedImage, fields map[string]string) (*http.Request, error) {
+	body, contentType, err := multipartBody(field, img, fields)
+	if err != nil {
+		return nil, err
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, body)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Content-Type", contentType)
+	return req, nil
+}
+
 func configuredHTTP(ctx context.Context, client *http.Client, host provider, cred credentials, file preparedImage) (string, error) {
 	u, err := endpointFor(host)
 	if err != nil {

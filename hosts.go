@@ -112,7 +112,9 @@ func (a *app) hostDialog(c *ui.Context, p palette) {
 		})
 		ui.Row(c).FillWidth().Gap(8).Padding(12, 18).BorderWidth(1, 0, 0, 0).
 			BorderColor(p.divider).Children(func() {
-			button(c.Key("test"), p, a.t("testConnection"), "", false).Disabled(form.busy).OnClick(a.testHost)
+			if form.backend != "imgbb" {
+				button(c.Key("test"), p, a.t("testConnection"), "", false).Disabled(form.busy).OnClick(a.testHost)
+			}
 			ui.Spacer(c)
 			button(c.Key("cancel"), p, a.t("cancel"), "", false).OnClick(a.closeEdit)
 			button(c.Key("save"), p, a.t("save"), "", true).
@@ -151,6 +153,10 @@ func (a *app) hostFields(c *ui.Context, p palette, f *hostForm) {
 		endpoint = "https://ACCOUNT_ID.r2.cloudflarestorage.com"
 	case "s3":
 		endpoint = "https://s3.REGION.amazonaws.com"
+	case "obs":
+		endpoint = "https://obs.cn-north-4.myhuaweicloud.com"
+	case "cloudinary":
+		endpoint = cloudinaryAPI
 	case "oss":
 		endpoint = "https://s3.oss-cn-hangzhou.aliyuncs.com"
 	case "cos":
@@ -172,14 +178,25 @@ func (a *app) hostFields(c *ui.Context, p palette, f *hostForm) {
 		bind("endpoint", a.t("hostEndpoint"), endpoint, &f.endpoint, false)
 	}
 	switch {
-	case isS3(f.backend):
+	case isS3(f.backend) || f.backend == "obs":
 		bind("bucket", a.t("bucket"), "bucket", &f.bucket, false)
 		if f.backend == "qn" {
 			bind("qiniu-bucket", a.t("qiniuUsageBucket"), a.t("qiniuUsageBucketHint"), &f.qiniuBucket, false)
 		}
-		bind("region", a.t("hostRegion"), "auto / us-east-1", &f.region, false)
+		if f.backend != "obs" {
+			bind("region", a.t("hostRegion"), "auto / us-east-1", &f.region, false)
+		}
 		bind("access", "Access Key ID", "", &f.access, false)
 		bind("secret", "Secret Access Key", "", &f.secret, true)
+	case f.backend == "imgbb":
+		bind("secret", "API key", "", &f.secret, true)
+	case f.backend == "imagekit":
+		bind("secret", a.t("imagekitPrivateKey"), "", &f.secret, true)
+		label(c, a.t("imagekitPermissions"), 11.5, p.muted).FillWidth().LineHeight(1.5)
+	case f.backend == "cloudinary":
+		bind("bucket", "Cloud name", "", &f.bucket, false)
+		bind("access", "API key", "", &f.access, false)
+		bind("secret", "API secret", "", &f.secret, true)
 	case f.backend == "gh":
 		bind("bucket", a.t("repository"), "owner/repository", &f.bucket, false)
 		bind("region", a.t("gitBranch"), "main", &f.region, false)
@@ -207,7 +224,9 @@ func (a *app) hostFields(c *ui.Context, p palette, f *hostForm) {
 		bind("access", a.t("username"), "", &f.access, false)
 		bind("secret", a.t("passwordOrToken"), "", &f.secret, true)
 	}
-	if f.backend != "imgur" && f.backend != "lsky" {
+	switch f.backend {
+	case "imgur", "lsky", "cloudinary", "imagekit", "imgbb":
+	default:
 		bind("domain", a.t("publicBase"), "https://images.example.test", &f.domain, false)
 	}
 	if f.backend == "r2" {

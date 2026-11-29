@@ -16,8 +16,8 @@ copying links for sharing. It is built in Go with [MyGo][mygo].
 
 - Upload images from files, the clipboard, or a screen capture. On macOS, drag
   images onto the menu bar icon to open a drop zone.
-- Use destinations such as Amazon S3, Cloudflare R2, GitHub, WebDAV, SFTP, or a
-  local folder. Mirror uploads to a second destination.
+- Use destinations such as Amazon S3, Cloudflare R2, Huawei Cloud OBS, Cloudinary,
+  GitHub, WebDAV, SFTP, or a local folder. Mirror uploads to a second destination.
 - Resize images, convert formats, strip metadata, and add watermarks before
   uploading. Retry failed uploads from the queue.
 - Copy URLs, Markdown, HTML, BBCode, or custom links. Search upload history,
@@ -44,6 +44,13 @@ build instructions.
 3. Open **Upload** and drop an image onto the upload area, paste one, or select
    **Choose files**.
 4. Select a link format and copy the result. Find previous uploads in **Gallery**.
+
+### Image host setup
+
+- **Huawei Cloud OBS** — Enter the regional HTTPS endpoint, bucket name, and access key pair. Use a bucket name without periods for HTTPS. For shareable links, allow public reads of the uploaded objects or enter a public CDN base URL. PicFlow shows bucket storage and object count, plus the quota when the key can read it and a limit is set.
+- **Cloudinary** — Enter the product environment’s cloud name, API key, and API secret. Leave the endpoint blank for the default region, or enter the API endpoint assigned to your environment. PicFlow uses the HTTPS delivery URL returned by each upload. The usage panel shows storage, bandwidth, and plan credits when the Admin API reports them.
+- **ImgBB** — Enter your API key to upload images up to 32 MB and copy the original image URL. PicFlow leaves automatic expiration off.
+- **ImageKit** — Enter a private API key with media read/write access. Uploads follow PicFlow’s folder and filename rules. If the path already exists, choose a different name to keep the existing asset. The usage panel shows media library storage and bandwidth for the last 30 complete UTC days. To enable it, grant the restricted key read access to usage analytics. [ImageKit API key permissions](https://imagekit.io/docs/api-keys)
 
 ## Development
 

@@ -88,6 +88,8 @@ func endpointFor(p provider) (*url.URL, error) {
 			raw = "https://v0.api.upyun.com"
 		case "see":
 			raw = "https://s.ee"
+		case "cloudinary":
+			raw = cloudinaryAPI
 		case "imgur":
 			raw = "https://api.imgur.com"
 		}
@@ -104,6 +106,13 @@ func providerObjectURL(p provider, key string) (string, error) {
 		appendObjectKey(base, key)
 		return base.String(), nil
 	}
+	if p.backend == "obs" {
+		target, err := obsURL(p, key)
+		if err != nil {
+			return "", err
+		}
+		return target.String(), nil
+	}
 	if p.backend == "http" || p.backend == "dav" {
 		base, err := endpointFor(p)
 		if err != nil {
@@ -116,13 +125,19 @@ func providerObjectURL(p provider, key string) (string, error) {
 }
 
 func validateHost(p provider, cred credentials) error {
-	if p.backend == "local" {
+	switch p.backend {
+	case "imgbb", "imagekit":
+		if strings.TrimSpace(cred.secret) == "" {
+			return errHostConfig
+		}
+		return nil
+	case "local":
 		return validateLocalHost(p)
-	}
-	if p.backend == "sftp" {
+	case "sftp":
 		return validateSFTP(p, cred)
 	}
-	if _, err := endpointFor(p); err != nil {
+	base, err := endpointFor(p)
+	if err != nil {
 		return err
 	}
 	if p.domain != "" {
@@ -138,6 +153,13 @@ func validateHost(p provider, cred credentials) error {
 		return err
 	}
 	switch p.backend {
+	case "obs", "cloudinary":
+		if base.Scheme != "https" || (base.Path != "" && base.Path != "/") || base.ForceQuery || cred.access == "" || cred.secret == "" {
+			return errHostConfig
+		}
+		if p.backend == "obs" && !obsBucketName.MatchString(p.bucket) || p.backend == "cloudinary" && !cloudinaryName.MatchString(p.bucket) {
+			return errHostConfig
+		}
 	case "gh":
 		owner, repo, ok := strings.Cut(p.bucket, "/")
 		if !ok || owner == "" || repo == "" || strings.ContainsAny(owner+repo, "/\\?#%") || cred.secret == "" {
@@ -175,6 +197,16 @@ func uploadImage(ctx context.Context, client *http.Client, p provider, cred cred
 		return "", err
 	}
 	switch p.backend {
+	case "obs":
+		if _, err := obsRequest(ctx, client, p, cred, http.MethodPut, "", img); err != nil {
+			return "", err
+		}
+	case "imgbb":
+		return imgbbUpload(ctx, client, cred.secret, img)
+	case "imagekit":
+		return imageKitUpload(ctx, client, cred.secret, img)
+	case "cloudinary":
+		return cloudinaryUpload(ctx, client, p, cred, img)
 	case "local":
 		return localUpload(p, img)
 	case "alist":
@@ -209,6 +241,16 @@ func testConnection(ctx context.Context, client *http.Client, p provider, cred c
 		return err
 	}
 	switch p.backend {
+	case "obs":
+		_, err := obsRequest(ctx, client, p, cred, http.MethodHead, "", preparedImage{})
+		return err
+	case "imgbb":
+		// Its only documented operation creates a public image.
+		return errors.ErrUnsupported
+	case "imagekit":
+		return imageKitTestConnection(ctx, client, cred.secret)
+	case "cloudinary":
+		return cloudinaryPing(ctx, client, p, cred)
 	case "local":
 		return nil
 	case "http", "alist", "lsky":
@@ -289,12 +331,7 @@ func storageRequest(ctx context.Context, client *http.Client, p provider, cred c
 	}
 	if p.backend == "up" {
 		req.Header.Set("Mkdir", "true")
-		day := time.Now().UTC().Format(http.TimeFormat)
-		req.Header.Set("Date", day)
-		secret := md5.Sum([]byte(cred.secret))
-		signature := hmac.New(sha1.New, []byte(hex.EncodeToString(secret[:])))
-		_, _ = io.WriteString(signature, method+"&"+dest.EscapedPath()+"&"+day)
-		req.Header.Set("Authorization", "UPYUN "+cred.access+":"+base64.StdEncoding.EncodeToString(signature.Sum(nil)))
+		signUpyunRequest(req, cred)
 	} else if isS3(p.backend) {
 		if err := signS3Request(ctx, req, p, cred, img.data); err != nil {
 			return nil, err
@@ -306,6 +343,15 @@ func storageRequest(ctx context.Context, client *http.Client, p provider, cred c
 		setStorageAuth(req, cred)
 	}
 	return sendProviderRequest(client, req)
+}
+
+func signUpyunRequest(req *http.Request, cred credentials) {
+	day := time.Now().UTC().Format(http.TimeFormat)
+	req.Header.Set("Date", day)
+	secret := md5.Sum([]byte(cred.secret))
+	signature := hmac.New(sha1.New, []byte(hex.EncodeToString(secret[:])))
+	_, _ = io.WriteString(signature, req.Method+"&"+req.URL.RequestURI()+"&"+day)
+	req.Header.Set("Authorization", "UPYUN "+cred.access+":"+base64.StdEncoding.EncodeToString(signature.Sum(nil)))
 }
 
 func signS3Request(ctx context.Context, req *http.Request, p provider, cred credentials, data []byte) error {

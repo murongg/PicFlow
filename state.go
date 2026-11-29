@@ -110,6 +110,10 @@ var providerTypes = []provider{
 	{id: "local", nameKey: "localHost", short: "L"},
 	{id: "alist", name: "AList", short: "AL"},
 	{id: "lsky", name: "Lsky Pro", short: "LP"},
+	{id: "obs", nameKey: "huaweiOBS", short: "OBS"},
+	{id: "cloudinary", name: "Cloudinary", short: "CL"},
+	{id: "imgbb", name: "ImgBB", short: "BB"},
+	{id: "imagekit", name: "ImageKit", short: "IK"},
 }
 
 func newState() state {

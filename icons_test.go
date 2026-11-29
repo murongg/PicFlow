@@ -6,6 +6,8 @@ import (
 	"image/png"
 	"runtime"
 	"testing"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func TestMacMenuBarIconFillsItsCanvas(t *testing.T) {
@@ -67,5 +69,31 @@ func TestMenuBarSpinnerFrames(t *testing.T) {
 		if strongPixels < 100 {
 			t.Fatalf("frame %d has too little visible artwork", i)
 		}
+	}
+}
+
+func TestProviderLogosInCatalogAndSavedHosts(t *testing.T) {
+	for _, backend := range []string{"obs", "cloudinary", "imgbb", "imagekit"} {
+		t.Run(backend, func(t *testing.T) {
+			host := providerTypes[providerKind(backend)]
+			for _, colors := range []palette{light, dark} {
+				for _, size := range []float32{28, 34} {
+					render := func(p provider) *ui.Tester {
+						return ui.NewTester(func(c *ui.Context) { providerLogo(c, colors, p, size) }, 40, 40)
+					}
+					catalog := render(host)
+					if _, fallback := catalog.Find(host.short); fallback {
+						t.Fatalf("catalog shows initials instead of %s artwork", backend)
+					}
+					for _, id := range []string{backend + "-mock", "import-mock"} {
+						saved := host
+						saved.id, saved.backend = id, backend
+						if !bytes.Equal(catalog.Image().Pix, render(saved).Image().Pix) {
+							t.Fatalf("saved host %s uses different artwork from %s", id, backend)
+						}
+					}
+				}
+			}
+		})
 	}
 }

@@ -79,6 +79,7 @@ func main() {
 	a.updateSystemAppearance()
 	mygo.App.OnBeforeQuit(func(*mygo.QuitEvent) {
 		a.quitting = true
+		a.pruneUsage()
 		a.updateUploadAPI()
 		if a.cancelUpload != nil {
 			a.cancelUpload()

@@ -414,13 +414,17 @@ func tag(c *ui.Context, text string, bg, ink ui.Color) {
 
 func providerLogo(c *ui.Context, p palette, provider provider, size float32) {
 	ui.Box(c).Size(size, size).Shrink(0).Center().Radius(7).Background(p.card).Border(1, p.border).Children(func() {
-		id, _, _ := strings.Cut(provider.id, "-")
-		if icons[id] != nil {
+		id := provider.backend
+		// Catalog entries and older records can identify the host only through their ID.
+		if providerLogos[id] == nil {
+			id, _, _ = strings.Cut(provider.id, "-")
+		}
+		if logo := providerLogos[id]; logo != nil {
 			ink := p.text
 			if id == "minio" {
 				ink = ui.Hex("#C72C48")
 			}
-			ui.Image(c, icons[id]).Size(size*0.63, size*0.63).Fit(ui.Contain).TextColor(ink)
+			ui.Image(c, logo).Size(size*0.63, size*0.63).Fit(ui.Contain).TextColor(ink)
 		} else {
 			label(c, provider.short, 11, p.accent).Bold()
 		}
