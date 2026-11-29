@@ -39,6 +39,7 @@ type preferences struct {
 
 type savedHost struct {
 	ID, Name, NameKey, Short, Domain, Status, Backend, Endpoint, Bucket, Region, CredentialKey string
+	QiniuBucket                                                                                string        `json:",omitempty"`
 	Rules                                                                                      *savedRules   `json:",omitempty"`
 	Custom                                                                                     *customUpload `json:",omitempty"`
 }
@@ -150,7 +151,8 @@ func (store localStore) load() (state, error) {
 
 func saveProvider(p provider) savedHost {
 	saved := savedHost{ID: p.id, Name: p.name, NameKey: p.nameKey, Short: p.short, Domain: p.domain, Status: p.status,
-		Backend: p.backend, Endpoint: p.endpoint, Bucket: p.bucket, Region: p.region, CredentialKey: p.credentialKey, Custom: p.custom}
+		Backend: p.backend, Endpoint: p.endpoint, Bucket: p.bucket, Region: p.region, CredentialKey: p.credentialKey,
+		QiniuBucket: p.qiniuBucket, Custom: p.custom}
 	if p.rules != nil {
 		rules := saveRules(*p.rules)
 		saved.Rules = &rules
@@ -160,7 +162,8 @@ func saveProvider(p provider) savedHost {
 
 func (p savedHost) provider() provider {
 	host := provider{id: p.ID, name: p.Name, nameKey: p.NameKey, short: p.Short, domain: p.Domain, status: p.Status,
-		backend: p.Backend, endpoint: p.Endpoint, bucket: p.Bucket, region: p.Region, credentialKey: p.CredentialKey, custom: p.Custom}
+		backend: p.Backend, endpoint: p.Endpoint, bucket: p.Bucket, region: p.Region, credentialKey: p.CredentialKey,
+		qiniuBucket: p.QiniuBucket, custom: p.Custom}
 	if p.Rules != nil {
 		rules := p.Rules.rules()
 		host.rules = &rules

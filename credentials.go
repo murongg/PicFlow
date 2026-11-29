@@ -90,6 +90,9 @@ func (a *app) candidateHost() (provider, credentials, error) {
 	if f.backend == "r2" {
 		cred.r2Token = strings.TrimSpace(f.r2Token)
 	}
+	if f.backend == "qn" {
+		p.qiniuBucket = strings.TrimSpace(f.qiniuBucket)
+	}
 	p.rules, p.custom = nil, nil
 	if f.ownRules {
 		rules := f.rules.rules()

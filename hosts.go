@@ -10,7 +10,7 @@ func (a *app) hosts(c *ui.Context, p palette, compact bool) {
 	label(c, a.t("hostsIntro"), 12.5, p.muted).
 		MaxWidth(460).LineHeight(1.55)
 	if compact {
-		a.r2UsageCard(c.Key("r2-usage"), p)
+		a.usageFooter(c.Key("usage"), p)
 	}
 	ui.Column(c).FillWidth().Radius(10).Border(1, p.border).Background(p.card).Clip().
 		Children(func() {
@@ -174,6 +174,9 @@ func (a *app) hostFields(c *ui.Context, p palette, f *hostForm) {
 	switch {
 	case isS3(f.backend):
 		bind("bucket", a.t("bucket"), "bucket", &f.bucket, false)
+		if f.backend == "qn" {
+			bind("qiniu-bucket", a.t("qiniuUsageBucket"), a.t("qiniuUsageBucketHint"), &f.qiniuBucket, false)
+		}
 		bind("region", a.t("hostRegion"), "auto / us-east-1", &f.region, false)
 		bind("access", "Access Key ID", "", &f.access, false)
 		bind("secret", "Secret Access Key", "", &f.secret, true)

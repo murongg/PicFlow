@@ -16,6 +16,7 @@ type provider struct {
 	id, name, nameKey, short, domain, status string
 	backend, endpoint, bucket, region        string
 	credentialKey                            string
+	qiniuBucket                              string
 	rules                                    *imageRules
 	custom                                   *customUpload
 }
@@ -59,6 +60,7 @@ type hostForm struct {
 	custom                               customUpload
 	headers, fields                      string
 	r2Token                              string
+	qiniuBucket                          string
 }
 
 type state struct {
@@ -204,6 +206,7 @@ func (s *state) beginEdit(index, kind int) {
 		p := s.providers[index]
 		s.edit.name, s.edit.domain = s.providerName(p), p.domain
 		s.edit.endpoint, s.edit.bucket, s.edit.region, s.edit.backend = p.endpoint, p.bucket, p.region, p.backend
+		s.edit.qiniuBucket = p.qiniuBucket
 		if p.rules != nil {
 			s.edit.ownRules = true
 			s.edit.rules = saveRules(*p.rules)

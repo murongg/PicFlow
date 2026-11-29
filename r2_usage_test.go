@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/egoist/mygo/ui"
 )
@@ -122,7 +123,7 @@ func TestR2UsageCardFitsWideSidebarAndCompactHosts(t *testing.T) {
 					id: "fixture", backend: "r2", name: "Example R2",
 					endpoint: "https://" + testR2Account + ".r2.cloudflarestorage.com",
 				}}
-				a.r2Usage = &r2UsageView{host: a.host, account: testR2Account, data: r2Usage{amount: 4, billing: true}}
+				a.usage = map[string]*usageView{a.host: {host: a.providers[0], expires: time.Now().Add(time.Hour), r2: r2Usage{amount: 4, billing: true}}}
 				view := ui.NewTester(a.view, width, 510)
 				text := a.t("r2UsageAllowance", "4", "10")
 				bounds, found := view.Find(text)
@@ -137,7 +138,7 @@ func TestR2UsageCardFitsWideSidebarAndCompactHosts(t *testing.T) {
 				if !hasTitle || !hasBar || title.Y+title.H > bar.Y || bar.Y+bar.H > bounds.Y {
 					t.Fatalf("at width %d, expected the cycle title, progress bar and allowance in order", width)
 				}
-				a.r2Usage.data = r2Usage{amount: 4}
+				a.usage[a.host].r2 = r2Usage{amount: 4}
 				view.Frame()
 				estimate := a.t("r2StorageEstimate", "4", "10")
 				bar, found = view.Find(estimate)
@@ -167,7 +168,7 @@ func TestR2UsageRemainsVisibleWithManyDestinations(t *testing.T) {
 	for i := range 14 {
 		a.providers = append(a.providers, provider{id: fmt.Sprint(i), backend: "s3", name: "Example target"})
 	}
-	a.r2Usage = &r2UsageView{host: a.host, account: testR2Account, data: r2Usage{amount: 4, billing: true}}
+	a.usage = map[string]*usageView{a.host: {host: a.providers[0], expires: time.Now().Add(time.Hour), r2: r2Usage{amount: 4, billing: true}}}
 	view := ui.NewTester(a.view, 1120, 510)
 	rect, found := view.Find(a.t("r2UsageAllowance", "4", "10"))
 	if !found || rect.Y+rect.H > 510 {
@@ -184,7 +185,7 @@ func TestR2UsageFooterUsesSidebarBackground(t *testing.T) {
 				id: a.host, backend: "r2", name: "Example R2",
 				endpoint: "https://" + testR2Account + ".r2.cloudflarestorage.com",
 			}}
-			a.r2Usage = &r2UsageView{host: a.host, account: testR2Account, data: r2Usage{amount: 4, billing: true}}
+			a.usage = map[string]*usageView{a.host: {host: a.providers[0], expires: time.Now().Add(time.Hour), r2: r2Usage{amount: 4, billing: true}}}
 			view := ui.NewTester(a.view, 1120, 688)
 			allowance, found := view.Find(a.t("r2UsageAllowance", "4", "10"))
 			if !found {

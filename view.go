@@ -192,7 +192,7 @@ func (a *app) sidebar(c *ui.Context, p palette, compact bool) {
 			button(c.Key("add-first-host"), p, a.t("addHost"), "i-host", false).
 				FillWidth().OnClick(func() { a.navigate("hosts") })
 		}
-		a.r2UsageCard(c.Key("r2-usage"), p)
+		a.usageFooter(c.Key("usage"), p)
 
 	})
 }

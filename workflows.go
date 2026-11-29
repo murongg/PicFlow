@@ -154,6 +154,7 @@ func (a *app) removeHost(id string) {
 		return
 	}
 	a.state = next
+	delete(a.usage, id)
 	if host.credentialKey != "" {
 		a.retiredSecrets = append(a.retiredSecrets, host.credentialKey)
 		a.clearRetiredSecrets()
