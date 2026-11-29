@@ -172,17 +172,22 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
       - uses: actions/download-artifact@v8
         with:
           pattern: picflow-release-*
           path: release-assets
           merge-multiple: true
-      - name: Attach packages and checksums
+      - name: Generate changelog and attach release assets
         working-directory: release-assets
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          assets=(./*.dmg ./*-setup-*.exe ./*.deb ./*.rpm ./*.tar.gz ./update-*.json)
+          bash ../scripts/changelog.sh "$GITHUB_REF_NAME" > CHANGELOG.md
+          assets=(./*.dmg ./*-setup-*.exe ./*.deb ./*.rpm ./*.tar.gz ./update-*.json ./CHANGELOG.md)
           sha256sum "${assets[@]}" > SHA256SUMS
           assets+=(./SHA256SUMS)
 
@@ -200,4 +205,4 @@ jobs:
             flags+=(--prerelease)
           fi
           gh release create "$GITHUB_REF_NAME" "${assets[@]}" --repo "$GITHUB_REPOSITORY" \
-            --draft --verify-tag --generate-notes --title "PicFlow $GITHUB_REF_NAME" "${flags[@]}"
+            --draft --verify-tag --notes-file CHANGELOG.md --title "PicFlow $GITHUB_REF_NAME" "${flags[@]}"

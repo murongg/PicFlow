@@ -54,7 +54,8 @@ Configure [macOS signing](#configure-macos-signing) and
 
 3. Review the draft created by [Release](.github/workflows/release.yml). The
    workflow runs CI, checks the tag against `mygo.json`, attaches the packages
-   and `SHA256SUMS`, and generates release notes.
+   and `SHA256SUMS`, and uses the generated `CHANGELOG.md` as the draft's
+   release notes. The changelog is also attached as a download.
 4. Check the assets and notes, record platform smoke-test results, and publish
    the draft. Tags with a prerelease suffix are marked as prereleases.
 
@@ -78,6 +79,21 @@ On Linux, use `sha256sum -c SHA256SUMS`.
 
 Rerunning the workflow replaces attachments on a draft. Ship fixes to a
 published release under a new version. The Windows installer is unsigned.
+
+### Preview a changelog
+
+Run the script from the repository root with the release tags available
+locally.
+
+```sh
+bash scripts/changelog.sh
+bash scripts/changelog.sh v0.1.1
+```
+
+The first command shows unreleased commits since the last stable tag. The
+second shows the changes for a specific tag. Stable releases include changes
+from prereleases since the previous stable release. Redirect the output to
+`CHANGELOG.md` to save a local copy.
 
 ### Configure macOS signing
 
