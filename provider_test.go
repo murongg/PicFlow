@@ -329,3 +329,51 @@ func TestImgBBAndImageKitHostSetup(t *testing.T) {
 		})
 	}
 }
+
+func TestCloudflareImagesAndUploadcareHostEditor(t *testing.T) {
+	for _, backend := range []string{"cloudflareimages", "uploadcare"} {
+		t.Run(backend, func(t *testing.T) {
+			a := &app{state: newState()}
+			a.locale, a.page = "en", "hosts"
+			a.beginEdit(-1, providerKind(backend))
+			if a.edit.backend != backend || !supportsUsage(backend) {
+				t.Fatal("missing host or usage registration")
+			}
+			fields := []string{"Account ID", a.t("accessToken"), "Delivery variant"}
+			if backend == "uploadcare" {
+				fields = []string{"Public key", a.t("publicBase"), "Project secret (signed uploads)", "Usage token (optional)"}
+			}
+			tester := ui.NewTester(a.view, 1120, 688)
+			for _, field := range fields {
+				if _, ok := tester.Find(field); !ok {
+					t.Errorf("missing field %s", field)
+				}
+				for i := 0; i < 48 && !tester.Focused(field); i++ {
+					tester.Key(0, ui.KeyTab)
+				}
+				if !tester.Focused(field) {
+					t.Errorf("field %s is unreachable by keyboard", field)
+				}
+
+			}
+			if _, ok := tester.Find(a.t("testConnection")); ok != (backend == "cloudflareimages") {
+				t.Error("wrong connection test availability")
+			}
+			if backend == "uploadcare" {
+				a.edit.bucket, a.edit.domain, a.edit.access = "mockproject", "cdn.example.test", "mock-usage-token"
+			} else {
+				a.edit.bucket, a.edit.region = testR2Account, "thumb"
+			}
+			a.edit.secret = "mock-private-key"
+			host, cred, err := a.candidateHost()
+			if err != nil || host.backend != backend || host.region != a.edit.region || cred.access != a.edit.access || cred.secret != a.edit.secret || credentialWire(cred).credentials() != cred {
+				t.Fatalf("invalid form configuration: %v", err)
+			}
+			saved := saveProvider(host)
+			encoded, _ := json.Marshal(saved)
+			if strings.Contains(string(encoded), "mock-private-key") || strings.Contains(string(encoded), "mock-usage-token") || saved.provider() != host {
+				t.Error("incorrect saved host or exposed credential")
+			}
+		})
+	}
+}

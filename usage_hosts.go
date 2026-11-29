@@ -14,7 +14,8 @@ import (
 var errUsageUnavailable = errors.New("host usage unavailable")
 
 type hostUsage struct {
-	label       string
+	label, day  string
+	operations  *int64
 	used, limit int64
 	objects     *int64
 	bandwidth   usageAmount[int64]
@@ -28,7 +29,7 @@ type usageAmount[T int64 | float64] struct {
 
 func supportsUsage(backend string) bool {
 	switch backend {
-	case "r2", "qn", "s3", "oss", "cos", "minio", "gh", "up", "see", "imgur", "dav", "sftp", "local", "alist", "lsky", "obs", "cloudinary", "imagekit":
+	case "r2", "qn", "s3", "oss", "cos", "minio", "gh", "up", "see", "imgur", "dav", "sftp", "local", "alist", "lsky", "obs", "cloudinary", "imagekit", "cloudflareimages", "uploadcare":
 		return true
 	}
 	return false
@@ -36,18 +37,21 @@ func supportsUsage(backend string) bool {
 
 func fetchHostUsage(ctx context.Context, client *http.Client, host provider, cred credentials) (hostUsage, error) {
 	switch host.backend {
+	case "cloudflareimages", "uploadcare", "imagekit", "obs", "cloudinary":
+		if err := validateHost(host, cred); err != nil {
+			return hostUsage{}, err
+		}
+	}
+	switch host.backend {
+	case "cloudflareimages":
+		return cloudflareImagesUsage(ctx, client, host, cred.secret)
+	case "uploadcare":
+		return uploadcareUsage(ctx, client, host.bucket, cred.access)
 	case "imagekit":
-		if err := validateHost(host, cred); err != nil {
-			return hostUsage{}, err
-		}
 		return imageKitUsage(ctx, client, cred.secret)
-	case "obs", "cloudinary":
-		if err := validateHost(host, cred); err != nil {
-			return hostUsage{}, err
-		}
-		if host.backend == "obs" {
-			return obsUsage(ctx, client, host, cred)
-		}
+	case "obs":
+		return obsUsage(ctx, client, host, cred)
+	case "cloudinary":
 		return cloudinaryUsage(ctx, client, host, cred)
 	case "s3", "oss", "cos", "minio":
 		return objectUsage(ctx, client, host, cred)

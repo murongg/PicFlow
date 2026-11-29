@@ -73,9 +73,12 @@ func TestMenuBarSpinnerFrames(t *testing.T) {
 }
 
 func TestProviderLogosInCatalogAndSavedHosts(t *testing.T) {
-	for _, backend := range []string{"obs", "cloudinary", "imgbb", "imagekit"} {
+	for _, backend := range []string{"obs", "cloudinary", "imgbb", "imagekit", "cloudflareimages", "uploadcare"} {
 		t.Run(backend, func(t *testing.T) {
 			host := providerTypes[providerKind(backend)]
+			if host.id != backend || providerLogos[backend] == nil {
+				t.Fatalf("missing catalog entry or logo for %s", backend)
+			}
 			for _, colors := range []palette{light, dark} {
 				for _, size := range []float32{28, 34} {
 					render := func(p provider) *ui.Tester {

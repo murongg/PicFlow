@@ -89,7 +89,7 @@ func (a *app) loadUsage(view *usageView, now time.Time) {
 		result := usageView{host: host, problem: "usageUnavailable"}
 		switch {
 		case err != nil:
-		case host.backend == "r2" && cred.r2Token == "":
+		case host.backend == "r2" && cred.r2Token == "", host.backend == "uploadcare" && cred.access == "":
 			result.problem = "usageSetup"
 		default:
 			switch host.backend {
@@ -180,6 +180,10 @@ func (a *app) usageFooter(c *ui.Context, p palette) {
 	configure := view.problem == "usageSetup" || view.problem == "r2UsageEndpoint" || view.problem == "qiniuUsageRegion"
 	title := a.providerName(host)
 	switch host.backend {
+	case "uploadcare":
+		if view.other.day != "" {
+			title += " · " + view.other.day + " UTC"
+		}
 	case "imagekit":
 		title = a.t("imagekitUsagePeriod", title)
 	case "qn":
@@ -244,7 +248,7 @@ func (a *app) hostUsageDetails(c *ui.Context, p palette, usage hostUsage, stale 
 	}
 	row := func(text string) { label(c, text, 11.5, p.muted).FillWidth().MaxLines(2) }
 	format := formatCloudSize
-	if usage.label == "usageCredits" {
+	if usage.label == "usageCredits" || usage.label == "images" {
 		format = func(value int64) string { return a.usageNumber(float64(value)) }
 	}
 	text := caption(usage.label, formatUsageAmount(usage.used, usage.limit, format))
@@ -254,6 +258,9 @@ func (a *app) hostUsageDetails(c *ui.Context, p palette, usage hostUsage, stale 
 	row(text)
 	if usage.objects != nil {
 		row(caption("usageObjectCount", strconv.FormatInt(*usage.objects, 10)))
+	}
+	if usage.operations != nil {
+		row(caption("usageOperations", strconv.FormatInt(*usage.operations, 10)))
 	}
 	if bw := usage.bandwidth; bw.Used != nil && *bw.Used >= 0 {
 		row(caption("usageBandwidth", formatUsageAmount(*bw.Used, bw.Limit, formatCloudSize)))

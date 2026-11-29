@@ -30,16 +30,22 @@ func r2AccountID(endpoint string) string {
 		return ""
 	}
 	account, domain, ok := strings.Cut(strings.ToLower(u.Hostname()), ".")
-	if !ok || len(account) != 32 {
+	if !ok || !validCloudflareAccountID(account) {
 		return ""
 	}
 	switch domain {
 	case "r2.cloudflarestorage.com", "eu.r2.cloudflarestorage.com", "fedramp.r2.cloudflarestorage.com":
-		if _, err := hex.DecodeString(account); err == nil {
-			return account
-		}
+		return account
 	}
 	return ""
+}
+
+func validCloudflareAccountID(account string) bool {
+	if len(account) != 32 {
+		return false
+	}
+	_, err := hex.DecodeString(account)
+	return err == nil
 }
 
 type cloudflareUsageRow struct {
@@ -108,11 +114,8 @@ func cloudflareMetric[T any](ctx context.Context, client *http.Client, url, toke
 	if err != nil {
 		return response.Result, err
 	}
-	if err := json.Unmarshal(data, &response); err != nil {
-		return response.Result, err
-	}
-	if !response.Success {
-		return response.Result, errR2UsageUnavailable
+	if json.Unmarshal(data, &response) != nil || !response.Success {
+		return response.Result, errUsageUnavailable
 	}
 	return response.Result, nil
 }

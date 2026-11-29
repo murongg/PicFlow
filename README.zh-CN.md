@@ -43,6 +43,8 @@ PicFlow 是一款用 Go 和 [MyGo][mygo] 开发的原生桌面图床工具。把
 - **Cloudinary** — 填写产品环境的 Cloud name、API key 和 API secret。默认区域可留空 API 地址，其他区域填写该环境分配的 API 地址。上传后直接使用服务返回的 HTTPS 外链。用量面板按 Admin API 返回的数据展示存储、流量和套餐点数。
 - **ImgBB** — 填写 API key 即可上传最大 32 MB 的图片并复制原图直链。默认不设置自动过期时间。
 - **ImageKit** — 填写具备媒体读写权限的私有 API 密钥。上传沿用 PicFlow 的目录和文件名规则。目标路径已存在时，请换一个文件名。用量面板显示最近 30 个完整 UTC 日的媒体库存储量和流量，需要给受限密钥开启用量分析的读取权限。[ImageKit 密钥权限说明](https://imagekit.io/docs/api-keys)
+- **Cloudflare Images** — 填写账户 ID 和具备 Images Write 权限的令牌。可填写已有的图片变体名来指定直链。留空时优先使用 `public`，若账户没有该变体，则使用返回的第一个可用变体。用量面板显示已存图片张数，以及接口提供的账户上限。[Cloudflare Images API](https://developers.cloudflare.com/api/resources/images/subresources/v1/methods/create/)
+- **Uploadcare** — 填写项目公钥和项目的公开 CDN 地址即可上传。PicFlow 会永久保存文件，返回带文件 UUID 的 CDN 直链。开启签名上传的项目还需填写项目密钥。用量查询可选，填写向 Uploadcare 支持团队申请的账户级 Project API 令牌后，面板会从最近七个完整 UTC 日中选取最新有数据的一天，显示日期、存储量以及接口提供的流量和操作次数。[Uploadcare 上传接口](https://uploadcare.com/docs/api/upload/upload/base-upload/) · [项目用量](https://uploadcare.com/docs/cli/reference/project/)
 
 ## 开发
 

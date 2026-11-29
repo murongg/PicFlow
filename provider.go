@@ -126,6 +126,17 @@ func providerObjectURL(p provider, key string) (string, error) {
 
 func validateHost(p provider, cred credentials) error {
 	switch p.backend {
+	case "cloudflareimages":
+		if !validCloudflareAccountID(p.bucket) || strings.TrimSpace(cred.secret) == "" || strings.ContainsAny(p.region, "/\\?#%") || p.region == "." || p.region == ".." {
+			return errHostConfig
+		}
+		return nil
+	case "uploadcare":
+		u, err := httpAddress(p.domain)
+		if err != nil || u.Scheme != "https" || u.ForceQuery || !safeRecordKey(p.bucket) {
+			return errHostConfig
+		}
+		return nil
 	case "imgbb", "imagekit":
 		if strings.TrimSpace(cred.secret) == "" {
 			return errHostConfig
@@ -201,6 +212,10 @@ func uploadImage(ctx context.Context, client *http.Client, p provider, cred cred
 		if _, err := obsRequest(ctx, client, p, cred, http.MethodPut, "", img); err != nil {
 			return "", err
 		}
+	case "cloudflareimages":
+		return cloudflareImagesUpload(ctx, client, p, cred.secret, img)
+	case "uploadcare":
+		return uploadcareUpload(ctx, client, p, cred, img)
 	case "imgbb":
 		return imgbbUpload(ctx, client, cred.secret, img)
 	case "imagekit":
@@ -244,8 +259,11 @@ func testConnection(ctx context.Context, client *http.Client, p provider, cred c
 	case "obs":
 		_, err := obsRequest(ctx, client, p, cred, http.MethodHead, "", preparedImage{})
 		return err
-	case "imgbb":
-		// Its only documented operation creates a public image.
+	case "cloudflareimages":
+		_, err := cloudflareImagesUsage(ctx, client, p, cred.secret)
+		return err
+	case "imgbb", "uploadcare":
+		// An upload-only configuration cannot be probed without creating a public file.
 		return errors.ErrUnsupported
 	case "imagekit":
 		return imageKitTestConnection(ctx, client, cred.secret)
