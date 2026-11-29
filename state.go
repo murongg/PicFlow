@@ -58,6 +58,7 @@ type hostForm struct {
 	rules                                savedRules
 	custom                               customUpload
 	headers, fields                      string
+	r2Token                              string
 }
 
 type state struct {

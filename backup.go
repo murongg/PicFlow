@@ -25,7 +25,7 @@ const maxBackupBytes = 48 << 20
 
 type profileBundle struct {
 	Library library
-	Secrets map[string][4]string
+	Secrets map[string]credentialRecord
 	Native  bool
 	Skipped int `json:"-"`
 }
@@ -34,10 +34,6 @@ type backupState struct {
 	open, busy, confirm, restoreSettings bool
 	password, remotePassword, message    string
 	data                                 profileBundle
-}
-
-func credentialWire(cred credentials) [4]string {
-	return [4]string{cred.access, cred.secret, cred.headers, cred.fields}
 }
 
 func readBackupBytes(r io.Reader) ([]byte, error) {
@@ -113,7 +109,7 @@ func openBackup(data []byte, password string) (profileBundle, error) {
 }
 
 func backupSnapshot(data library) (profileBundle, error) {
-	bundle := profileBundle{Library: data, Native: true, Secrets: make(map[string][4]string)}
+	bundle := profileBundle{Library: data, Native: true, Secrets: make(map[string]credentialRecord)}
 	bundle.Library.Tasks = nil
 	bundle.Library.Settings.APIEnabled = false
 	bundle.Library.Settings.SyncEndpoint, bundle.Library.Settings.SyncUsername = "", ""
@@ -258,7 +254,7 @@ func (a *app) readBackup(remote, legacy bool) {
 }
 
 func readBackupFiles(paths []string, password string, legacy bool) (profileBundle, error) {
-	data := profileBundle{Library: library{Version: 1}, Secrets: make(map[string][4]string)}
+	data := profileBundle{Library: library{Version: 1}, Secrets: make(map[string]credentialRecord)}
 	for _, pathname := range paths {
 		reader, err := os.Open(pathname)
 		if err != nil {
@@ -309,7 +305,7 @@ func (a *app) commitBackup() {
 			seen[saved.ID] = true
 			p := saved.provider()
 			secret := bundle.Secrets[p.id]
-			cred := credentials{access: secret[0], secret: secret[1], headers: secret[2], fields: secret[3]}
+			cred := secret.credentials()
 			if validateHost(p, cred) != nil {
 				bundle.Skipped++
 				continue

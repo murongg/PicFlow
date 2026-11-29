@@ -179,16 +179,20 @@ func (a *app) sidebar(c *ui.Context, p palette, compact bool) {
 			return
 		}
 		label(c, a.t("destination"), 11.5, p.faint).Padding(8, 9, 5).Margin(13, 0, 0)
-		for _, host := range a.providers {
-			if host.status != "disabled" {
-				a.sidebarProvider(c.Key(host.id), p, host)
-			}
-		}
-		ui.Spacer(c)
+		ui.Scroll(c.Key("destinations")).Grow(1).MinHeight(0).FillWidth().Children(func() {
+			ui.Column(c).FillWidth().Children(func() {
+				for _, host := range a.providers {
+					if host.status != "disabled" {
+						a.sidebarProvider(c.Key(host.id), p, host)
+					}
+				}
+			})
+		})
 		if len(a.providers) == 0 {
 			button(c.Key("add-first-host"), p, a.t("addHost"), "i-host", false).
 				FillWidth().OnClick(func() { a.navigate("hosts") })
 		}
+		a.r2UsageCard(c.Key("r2-usage"), p)
 
 	})
 }

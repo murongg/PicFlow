@@ -50,7 +50,7 @@ func readLegacyLibrary(raw []byte) (profileBundle, error) {
 	} else if err := json.Unmarshal(raw, &data); err != nil {
 		return profileBundle{}, err
 	}
-	out := profileBundle{Library: library{Version: 1}, Secrets: make(map[string][4]string)}
+	out := profileBundle{Library: library{Version: 1}, Secrets: make(map[string]credentialRecord)}
 	configs := make(map[string]string)
 	addHost := func(id string, settings map[string]any) {
 		p, cred, err := migrateHost(id, settings)

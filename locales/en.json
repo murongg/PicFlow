@@ -310,5 +310,16 @@
   "workflowSettings": "Upload workflow",
   "softwareUpdate": "Software update",
   "currentVersion": "Version {value}",
-  "checkForUpdates": "Check for updates"
+  "checkForUpdates": "Check for updates",
+  "r2UsageToken": "Usage API token (optional)",
+  "r2UsageTokenHint": "Use Billing Read for cycle usage and Workers R2 Storage Read for current storage.",
+  "r2UsageSetup": "Configure usage",
+  "r2UsageEndpoint": "Use an R2 account endpoint.",
+  "r2UsageUnavailable": "Usage unavailable",
+  "r2RefreshUsage": "Refresh usage",
+  "r2UsageTitle": "Cloudflare R2 · Cycle usage",
+  "r2UsageAllowance": "{value} / {detail} GB-month free tier",
+  "r2UsageLeft": "{value} GB-month free remaining",
+  "r2CurrentStorage": "Standard objects use {value} GB",
+  "r2StorageEstimate": "30-day estimate at this level · {value} / {detail} GB-month"
 }

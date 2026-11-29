@@ -310,5 +310,16 @@
   "workflowSettings": "上传流程",
   "softwareUpdate": "软件更新",
   "currentVersion": "当前版本 {value}",
-  "checkForUpdates": "检查更新"
+  "checkForUpdates": "检查更新",
+  "r2UsageToken": "用量 API Token（选填）",
+  "r2UsageTokenHint": "Billing Read 用于查询账期用量，Workers R2 Storage Read 用于查询当前存储。",
+  "r2UsageSetup": "配置用量",
+  "r2UsageEndpoint": "请填写 R2 账号端点。",
+  "r2UsageUnavailable": "暂时无法读取用量",
+  "r2RefreshUsage": "刷新用量",
+  "r2UsageTitle": "Cloudflare R2 本账期用量",
+  "r2UsageAllowance": "{value} / {detail} GB·月 免费额度",
+  "r2UsageLeft": "免费余量 {value} GB·月",
+  "r2CurrentStorage": "标准对象当前占用 {value} GB",
+  "r2StorageEstimate": "维持当前占用 30 天估算 · {value} / {detail} GB·月"
 }

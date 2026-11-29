@@ -43,6 +43,8 @@ var traySpinnerFrames = sync.OnceValue(func() [][]byte {
 
 // Vector artwork from the supplied desktop prototype.
 var icons = map[string]*ui.SVG{
+	"i-refresh": ui.MustParseSVG([]byte(`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10a8 8 0 1 0-1.5 7M20 4v6h-6"/></svg>`)),
+
 	"pin":      ui.MustParseSVG([]byte(`<svg viewBox="0 0 24 24"` + pinArtwork)),
 	"i-up":     ui.MustParseSVG([]byte(`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M6.5 9.5 12 4l5.5 5.5M4 20h16"/></svg>`)),
 	"i-gal":    ui.MustParseSVG([]byte(`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="m3.5 16 5-5 4 4 3-3 5 5"/><circle cx="15.5" cy="8.5" r="1.4"/></svg>`)),

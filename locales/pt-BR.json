@@ -310,5 +310,16 @@
   "workflowSettings": "Fluxo de envio",
   "softwareUpdate": "Atualização de software",
   "currentVersion": "Versão atual {value}",
-  "checkForUpdates": "Verificar atualizações"
+  "checkForUpdates": "Verificar atualizações",
+  "r2UsageToken": "Token de uso da API (opcional)",
+  "r2UsageTokenHint": "Use Billing Read para o ciclo e Workers R2 Storage Read para o armazenamento atual.",
+  "r2UsageSetup": "Configurar uso",
+  "r2UsageEndpoint": "Informe um endpoint da conta R2.",
+  "r2UsageUnavailable": "Uso indisponível",
+  "r2RefreshUsage": "Atualizar uso",
+  "r2UsageTitle": "Cloudflare R2 · Uso no ciclo",
+  "r2UsageAllowance": "{value} / {detail} GB-mês grátis",
+  "r2UsageLeft": "Restam {value} GB-mês grátis",
+  "r2CurrentStorage": "Objetos Standard usam {value} GB",
+  "r2StorageEstimate": "Estimativa em 30 dias neste nível · {value} / {detail} GB-mês"
 }

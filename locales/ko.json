@@ -310,5 +310,16 @@
   "workflowSettings": "업로드 워크플로",
   "softwareUpdate": "소프트웨어 업데이트",
   "currentVersion": "현재 버전 {value}",
-  "checkForUpdates": "업데이트 확인"
+  "checkForUpdates": "업데이트 확인",
+  "r2UsageToken": "사용량 API 토큰(선택)",
+  "r2UsageTokenHint": "청구 기간 사용량에는 Billing Read, 현재 저장소에는 Workers R2 Storage Read를 사용하세요.",
+  "r2UsageSetup": "사용량 설정",
+  "r2UsageEndpoint": "R2 계정 엔드포인트를 입력하세요.",
+  "r2UsageUnavailable": "사용량을 불러올 수 없음",
+  "r2RefreshUsage": "사용량 새로 고침",
+  "r2UsageTitle": "Cloudflare R2 이번 기간 사용량",
+  "r2UsageAllowance": "{value} / {detail} GB-월 무료 한도",
+  "r2UsageLeft": "무료 잔여량 {value} GB-월",
+  "r2CurrentStorage": "표준 객체 {value} GB 사용 중",
+  "r2StorageEstimate": "현재 용량의 30일 추정치 · {value} / {detail} GB-월"
 }

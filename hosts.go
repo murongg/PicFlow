@@ -9,6 +9,9 @@ import (
 func (a *app) hosts(c *ui.Context, p palette, compact bool) {
 	label(c, a.t("hostsIntro"), 12.5, p.muted).
 		MaxWidth(460).LineHeight(1.55)
+	if compact {
+		a.r2UsageCard(c.Key("r2-usage"), p)
+	}
 	ui.Column(c).FillWidth().Radius(10).Border(1, p.border).Background(p.card).Clip().
 		Children(func() {
 			for i, host := range a.providers {
@@ -203,5 +206,9 @@ func (a *app) hostFields(c *ui.Context, p palette, f *hostForm) {
 	}
 	if f.backend != "imgur" && f.backend != "lsky" {
 		bind("domain", a.t("publicBase"), "https://images.example.test", &f.domain, false)
+	}
+	if f.backend == "r2" {
+		bind("r2-token", a.t("r2UsageToken"), "", &f.r2Token, true)
+		label(c, a.t("r2UsageTokenHint"), 11.5, p.muted).FillWidth().LineHeight(1.5)
 	}
 }

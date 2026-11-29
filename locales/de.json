@@ -310,5 +310,16 @@
   "workflowSettings": "Upload-Ablauf",
   "softwareUpdate": "Softwareupdate",
   "currentVersion": "Aktuelle Version {value}",
-  "checkForUpdates": "Nach Updates suchen"
+  "checkForUpdates": "Nach Updates suchen",
+  "r2UsageToken": "API-Token für Nutzung (optional)",
+  "r2UsageTokenHint": "Billing Read für den Abrechnungszeitraum und Workers R2 Storage Read für den aktuellen Speicher.",
+  "r2UsageSetup": "Nutzung einrichten",
+  "r2UsageEndpoint": "Verwende einen R2-Kontoendpunkt.",
+  "r2UsageUnavailable": "Nutzung nicht verfügbar",
+  "r2RefreshUsage": "Nutzung aktualisieren",
+  "r2UsageTitle": "Cloudflare R2 · Abrechnung",
+  "r2UsageAllowance": "{value} / {detail} GB-Monate frei",
+  "r2UsageLeft": "{value} GB-Monate gratis übrig",
+  "r2CurrentStorage": "Standardobjekte belegen {value} GB",
+  "r2StorageEstimate": "30-Tage-Schätzung bei diesem Stand · {value} / {detail} GB-Monate"
 }

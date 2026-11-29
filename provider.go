@@ -26,7 +26,7 @@ import (
 	v4 "github.com/aws/aws-sdk-go-v2/aws/signer/v4"
 )
 
-type credentials struct{ access, secret, headers, fields string }
+type credentials struct{ access, secret, headers, fields, r2Token string }
 
 var providerClient = &http.Client{
 	Timeout:       60 * time.Second,

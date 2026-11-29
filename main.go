@@ -43,6 +43,7 @@ type app struct {
 	urlText, urlError string
 	linkEdit          linkEditor
 	cloud             cloudViewState
+	r2Usage           *r2UsageView
 	hostRemovalOpen   bool
 	hostRemovalID     string
 	backup            backupState

@@ -11,6 +11,18 @@ import (
 	"github.com/egoist/mygo"
 )
 
+// Keep the read-only R2 token last so existing vault entries and backups
+// still decode with the same upload credentials.
+type credentialRecord [5]string
+
+func credentialWire(cred credentials) credentialRecord {
+	return credentialRecord{cred.access, cred.secret, cred.headers, cred.fields, cred.r2Token}
+}
+
+func (wire credentialRecord) credentials() credentials {
+	return credentials{access: wire[0], secret: wire[1], headers: wire[2], fields: wire[3], r2Token: wire[4]}
+}
+
 func loadCredentials(key string) (credentials, error) {
 	if key == "" {
 		return credentials{}, nil
@@ -19,11 +31,11 @@ func loadCredentials(key string) (credentials, error) {
 	if err != nil {
 		return credentials{}, err
 	}
-	var wire [4]string
+	var wire credentialRecord
 	if err := json.Unmarshal(raw, &wire); err != nil {
 		return credentials{}, err
 	}
-	return credentials{access: wire[0], secret: wire[1], headers: wire[2], fields: wire[3]}, nil
+	return wire.credentials(), nil
 }
 
 func (a *app) beginHostEdit(index, kind int) {
@@ -53,6 +65,7 @@ func (a *app) openHostEditor(index, kind int, duplicate bool) {
 			} else {
 				a.edit.access, a.edit.secret = cred.access, cred.secret
 				a.edit.headers, a.edit.fields = cred.headers, cred.fields
+				a.edit.r2Token = cred.r2Token
 			}
 			a.redraw()
 		})
@@ -74,6 +87,9 @@ func (a *app) candidateHost() (provider, credentials, error) {
 	p.backend, p.endpoint, p.bucket = f.backend, strings.TrimSpace(f.endpoint), strings.TrimSpace(f.bucket)
 	p.region, p.domain = strings.TrimSpace(f.region), strings.TrimSpace(f.domain)
 	cred := credentials{access: strings.TrimSpace(f.access), secret: f.secret}
+	if f.backend == "r2" {
+		cred.r2Token = strings.TrimSpace(f.r2Token)
+	}
 	p.rules, p.custom = nil, nil
 	if f.ownRules {
 		rules := f.rules.rules()
@@ -143,7 +159,7 @@ func (a *app) saveHost() {
 	go func() {
 		var err error
 		if p.credentialKey != "" {
-			secrets, _ := json.Marshal([4]string{cred.access, cred.secret, cred.headers, cred.fields})
+			secrets, _ := json.Marshal(credentialWire(cred))
 			err = mygo.Secrets.Set(p.credentialKey, secrets)
 		}
 		mygo.RunOnMain(func() {
