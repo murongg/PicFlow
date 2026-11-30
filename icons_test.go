@@ -73,7 +73,7 @@ func TestMenuBarSpinnerFrames(t *testing.T) {
 }
 
 func TestProviderLogosInCatalogAndSavedHosts(t *testing.T) {
-	for _, backend := range []string{"obs", "cloudinary", "imgbb", "imagekit", "cloudflareimages", "uploadcare"} {
+	for _, backend := range []string{"obs", "cloudinary", "imgbb", "imagekit", "cloudflareimages", "uploadcare", "chevereto"} {
 		t.Run(backend, func(t *testing.T) {
 			host := providerTypes[providerKind(backend)]
 			if host.id != backend || providerLogos[backend] == nil {

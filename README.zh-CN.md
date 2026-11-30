@@ -45,6 +45,7 @@ PicFlow 是一款用 Go 和 [MyGo][mygo] 开发的原生桌面图床工具。把
 - **ImageKit** — 填写具备媒体读写权限的私有 API 密钥。上传沿用 PicFlow 的目录和文件名规则。目标路径已存在时，请换一个文件名。用量面板显示最近 30 个完整 UTC 日的媒体库存储量和流量，需要给受限密钥开启用量分析的读取权限。[ImageKit 密钥权限说明](https://imagekit.io/docs/api-keys)
 - **Cloudflare Images** — 填写账户 ID 和具备 Images Write 权限的令牌。可填写已有的图片变体名来指定直链。留空时优先使用 `public`，若账户没有该变体，则使用返回的第一个可用变体。用量面板显示已存图片张数，以及接口提供的账户上限。[Cloudflare Images API](https://developers.cloudflare.com/api/resources/images/subresources/v1/methods/create/)
 - **Uploadcare** — 填写项目公钥和项目的公开 CDN 地址即可上传。PicFlow 会永久保存文件，返回带文件 UUID 的 CDN 直链。开启签名上传的项目还需填写项目密钥。用量查询可选，填写向 Uploadcare 支持团队申请的账户级 Project API 令牌后，面板会从最近七个完整 UTC 日中选取最新有数据的一天，显示日期、存储量以及接口提供的流量和操作次数。[Uploadcare 上传接口](https://uploadcare.com/docs/api/upload/upload/base-upload/) · [项目用量](https://uploadcare.com/docs/cli/reference/project/)
+- **Chevereto** — 填写站点地址和 API 密钥。如果部署在子目录下，地址需带上子目录。V3 使用 **管理面板 > 设置 > API** 中的访客密钥。V4 可使用 `/settings/api` 中的账户密钥，或使用管理面板中的访客密钥。上传后返回图片直链。[V3 API](https://v3-docs.chevereto.com/api/) · [V4 API 密钥](https://v4-docs.chevereto.com/api/1/authorization.html)
 
 ## 开发
 

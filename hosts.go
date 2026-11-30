@@ -112,7 +112,7 @@ func (a *app) hostDialog(c *ui.Context, p palette) {
 		})
 		ui.Row(c).FillWidth().Gap(8).Padding(12, 18).BorderWidth(1, 0, 0, 0).
 			BorderColor(p.divider).Children(func() {
-			if form.backend != "imgbb" && form.backend != "uploadcare" {
+			if supportsConnectionTest(form.backend) {
 				button(c.Key("test"), p, a.t("testConnection"), "", false).Disabled(form.busy).OnClick(a.testHost)
 			}
 			ui.Spacer(c)
@@ -169,7 +169,7 @@ func (a *app) hostFields(c *ui.Context, p palette, f *hostForm) {
 		endpoint = "sftp://files.example.test/public"
 	case "dav", "http":
 		endpoint = "https://upload.example.test/images"
-	case "alist", "lsky":
+	case "alist", "lsky", "chevereto":
 		endpoint = "https://upload.example.test"
 	case "local":
 		endpoint = a.t("localAbsolutePath")
@@ -197,7 +197,7 @@ func (a *app) hostFields(c *ui.Context, p palette, f *hostForm) {
 		bind("domain", a.t("publicBase"), "https://<subdomain>.ucarecd.net", &f.domain, false)
 		bind("secret", a.t("uploadcareProjectSecret"), "", &f.secret, true)
 		bind("access", a.t("uploadcareUsageToken"), "", &f.access, true)
-	case f.backend == "imgbb":
+	case f.backend == "imgbb" || f.backend == "chevereto":
 		bind("secret", "API key", "", &f.secret, true)
 	case f.backend == "imagekit":
 		bind("secret", a.t("imagekitPrivateKey"), "", &f.secret, true)
@@ -234,7 +234,7 @@ func (a *app) hostFields(c *ui.Context, p palette, f *hostForm) {
 		bind("secret", a.t("passwordOrToken"), "", &f.secret, true)
 	}
 	switch f.backend {
-	case "imgur", "lsky", "cloudinary", "imagekit", "imgbb", "cloudflareimages", "uploadcare":
+	case "imgur", "lsky", "cloudinary", "imagekit", "imgbb", "cloudflareimages", "uploadcare", "chevereto":
 	default:
 		bind("domain", a.t("publicBase"), "https://images.example.test", &f.domain, false)
 	}
