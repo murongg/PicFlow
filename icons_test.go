@@ -73,11 +73,22 @@ func TestMenuBarSpinnerFrames(t *testing.T) {
 }
 
 func TestProviderLogosInCatalogAndSavedHosts(t *testing.T) {
-	for _, backend := range []string{"obs", "cloudinary", "imgbb", "imagekit", "cloudflareimages", "uploadcare", "chevereto"} {
+	for _, host := range providerTypes {
+		backend := host.id
 		t.Run(backend, func(t *testing.T) {
-			host := providerTypes[providerKind(backend)]
-			if host.id != backend || providerLogos[backend] == nil {
-				t.Fatalf("missing catalog entry or logo for %s", backend)
+			if providerLogos[backend] == nil {
+				t.Fatalf("missing logo for %s", backend)
+			}
+			savedHosts := []provider{
+				{id: backend + "-mock", backend: backend, short: host.short},
+				{id: "import-mock", backend: backend, short: host.short},
+			}
+			if backend == "dav" {
+				savedHosts = append(savedHosts,
+					provider{id: "sftp-mock", backend: "sftp", short: host.short},
+					provider{id: "import-mock", backend: "sftp", short: host.short},
+					provider{id: "sftp-mock", short: host.short},
+				)
 			}
 			for _, colors := range []palette{light, dark} {
 				for _, size := range []float32{28, 34} {
@@ -88,11 +99,9 @@ func TestProviderLogosInCatalogAndSavedHosts(t *testing.T) {
 					if _, fallback := catalog.Find(host.short); fallback {
 						t.Fatalf("catalog shows initials instead of %s artwork", backend)
 					}
-					for _, id := range []string{backend + "-mock", "import-mock"} {
-						saved := host
-						saved.id, saved.backend = id, backend
+					for _, saved := range savedHosts {
 						if !bytes.Equal(catalog.Image().Pix, render(saved).Image().Pix) {
-							t.Fatalf("saved host %s uses different artwork from %s", id, backend)
+							t.Errorf("saved host %s (backend %q) uses different artwork from %s at %g points", saved.id, saved.backend, backend, size)
 						}
 					}
 				}
