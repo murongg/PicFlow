@@ -180,6 +180,10 @@ func validateHost(p provider, cred credentials) error {
 		if cred.secret == "" {
 			return errHostConfig
 		}
+	case "chevereto":
+		if strings.TrimSpace(cred.secret) == "" || base.ForceQuery {
+			return errHostConfig
+		}
 	case "imgur":
 		if cred.access == "" && cred.secret == "" {
 			return errHostConfig
@@ -218,6 +222,8 @@ func uploadImage(ctx context.Context, client *http.Client, p provider, cred cred
 		return uploadcareUpload(ctx, client, p, cred, img)
 	case "imgbb":
 		return imgbbUpload(ctx, client, cred.secret, img)
+	case "chevereto":
+		return cheveretoUpload(ctx, client, p, cred.secret, img)
 	case "imagekit":
 		return imageKitUpload(ctx, client, cred.secret, img)
 	case "cloudinary":
@@ -251,9 +257,21 @@ func uploadImage(ctx context.Context, client *http.Client, p provider, cred cred
 	return providerObjectURL(p, img.key)
 }
 
+func supportsConnectionTest(backend string) bool {
+	switch backend {
+	case "imgbb", "uploadcare", "chevereto":
+		// Testing these upload APIs would create a file on the user's host.
+		return false
+	}
+	return true
+}
+
 func testConnection(ctx context.Context, client *http.Client, p provider, cred credentials) error {
 	if err := validateHost(p, cred); err != nil {
 		return err
+	}
+	if !supportsConnectionTest(p.backend) {
+		return errors.ErrUnsupported
 	}
 	switch p.backend {
 	case "obs":
@@ -262,9 +280,6 @@ func testConnection(ctx context.Context, client *http.Client, p provider, cred c
 	case "cloudflareimages":
 		_, err := cloudflareImagesUsage(ctx, client, p, cred.secret)
 		return err
-	case "imgbb", "uploadcare":
-		// An upload-only configuration cannot be probed without creating a public file.
-		return errors.ErrUnsupported
 	case "imagekit":
 		return imageKitTestConnection(ctx, client, cred.secret)
 	case "cloudinary":

@@ -116,6 +116,7 @@ var providerTypes = []provider{
 	{id: "imagekit", name: "ImageKit", short: "IK"},
 	{id: "cloudflareimages", name: "Cloudflare Images", short: "CF"},
 	{id: "uploadcare", name: "Uploadcare", short: "UC"},
+	{id: "chevereto", name: "Chevereto", short: "CH"},
 }
 
 func newState() state {
